@@ -67,6 +67,14 @@ sealed class Ui
     public float Measure(string text, float size, float spacing = 0f) =>
         Raylib.MeasureTextEx(FontOf(size), text, MathF.Round(size * scale), spacing * scale).X / scale;
 
+    /// <summary>The size in which a text fits into the width, but never more than the size that is wanted.</summary>
+    public float Fit(string text, float size, float width, float spacing = 0f)
+    {
+        float needed = Measure(text, size, spacing);
+        // Whole steps, because every size needs its own letters.
+        return needed <= width ? size : MathF.Max(10f, MathF.Floor(size * width / needed));
+    }
+
     /// <param name="y">Middle of the capital letters.</param>
     /// <param name="anchor">0 = x is the left edge, 0.5 = the centre, 1 = the right edge.</param>
     public void Text(string text, float x, float y, float size, Color color, float anchor = 0f, float spacing = 0f) =>
@@ -167,6 +175,13 @@ sealed class Ui
     public void Box(float x, float y, float w, float h, Color color) => Convex([new(x, y), new(x + w, y), new(x + w, y + h), new(x, y + h)], color);
 
     public void Disc(float x, float y, float radius, Color color) => Raylib.DrawCircleSector(new Vector2(x, y) * scale, radius * scale, 0f, 360f, 40, color);
+
+    /// <summary>A soft light that fades away towards its edge.</summary>
+    public void Glow(float x, float y, float radius, Color color) => Raylib.DrawCircleGradient(new Vector2(x, y) * scale, radius * scale, color, Util.Fade(color, 0f));
+
+    /// <summary>A box that is invisible at the top and gets its full colour towards the bottom.</summary>
+    public void Fade(float x, float y, float w, float h, Color color) =>
+        Raylib.DrawRectangleGradientEx(new Rectangle(x * scale, y * scale, w * scale, h * scale), Util.Fade(color, 0f), color, color, Util.Fade(color, 0f));
 
     /// <summary>The headlight sign known from every dashboard: a lamp that shines to the left.</summary>
     public void LampSymbol(float x, float y, float size, Color color, bool beams)

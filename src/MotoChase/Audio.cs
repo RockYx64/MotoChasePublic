@@ -37,13 +37,14 @@ sealed unsafe class Audio
     readonly AudioStream stream;
     readonly float[] block = new float[BlockSize];
     readonly Random noise = new(1);
-    readonly Pool? whoosh, scrape, crash, whistle, boing, blip, comboLost, start, click, purchase, shift, cannon, explosion, reload;
+    readonly Pool? whoosh, scrape, crash, whistle, boing, blip, comboLost, start, click, purchase, shift, cannon, explosion, reload, bang;
     readonly Dictionary<HornSound, Pool> horns = [];
 
     float rpm, load, wind, volume;
     float rpmTarget, loadTarget, windTarget, volumeTarget;
     EngineTone tone = new(1f, 0.7f, 1f), toneTarget = new(1f, 0.7f, 1f);
-    float phase, subPhase, low1, low2, rumble;
+    float phase, subPhase, whine, roar1, roar2, low1, low2, rumble;
+    float squeal, squealTarget, squealPhase, squealDrift;
     float master = 1f, engineGain = 1f, effectsGain = 1f;
 
     public Audio()
@@ -158,6 +159,17 @@ sealed unsafe class Audio
             float parts = t > 0.55f ? Sin(t * (900f + 130f * MathF.Floor(t / 0.19f))) * MathF.Exp(-(t % 0.19f) * 34f) * MathF.Exp(-(t - 0.55f) * 2.4f) * 0.16f : 0f;
             return (MathF.Tanh(bang * 1.4f) * 0.85f + rolling * MathF.Exp(-t * 1.8f) * 2.4f + parts) * Envelope(t, 1.9f, 0.002f, 0.4f);
         }, 4);
+        // Faster than sound: two dry bangs right after each other, then thunder that rolls away over the fields.
+        float crack = 0f, thunder = 0f;
+        bang = Make(2.4f, t =>
+        {
+            crack += (White() - crack) * 0.55f;
+            thunder += (White() - thunder) * 0.018f;
+            float knock = 0f;
+            foreach (float begin in (float[])[0f, 0.13f])
+                if (t >= begin) knock += (Sin(58f * (t - begin)) * 1.4f + crack * 1.3f) * MathF.Exp(-(t - begin) * 17f);
+            return (MathF.Tanh(knock * 1.3f) * 0.9f + thunder * 3.4f * MathF.Exp(-t * 1.7f) * Math.Clamp(t * 9f, 0f, 1f)) * Envelope(t, 2.4f, 0.001f, 0.7f);
+        }, 2);
         // The next shell slides in and the lock closes.
         reload = Make(0.2f, t => (Sin(t * 640) * 0.35f * MathF.Exp(-t * 60f) + (t > 0.08f ? (Sin(t * 210) * 0.6f + White() * 0.25f) * MathF.Exp(-(t - 0.08f) * 60f) : 0f))
             * Envelope(t, 0.2f, 0.001f, 0.04f), 2);
@@ -205,6 +217,9 @@ sealed unsafe class Audio
         volumeTarget = volume * engineGain;
     }
 
+    /// <summary>How loudly the tyres squeal, from 0 to 1.</summary>
+    public void SetSqueal(float strength) => squealTarget = strength * effectsGain;
+
     /// <summary>Must be called every frame to keep the engine running.</summary>
     public void Update()
     {
@@ -226,7 +241,8 @@ sealed unsafe class Audio
             volume += (volumeTarget - volume) * 0.0008f;
 
             tone = new(tone.Pitch + (toneTarget.Pitch - tone.Pitch) * 0.0004f,
-                tone.Rumble + (toneTarget.Rumble - tone.Rumble) * 0.0004f, tone.Bite + (toneTarget.Bite - tone.Bite) * 0.0004f);
+                tone.Rumble + (toneTarget.Rumble - tone.Rumble) * 0.0004f, tone.Bite + (toneTarget.Bite - tone.Bite) * 0.0004f,
+                tone.Roar + (toneTarget.Roar - tone.Roar) * 0.0004f);
             float frequency = (38f + 205f * rpm) * tone.Pitch;
             phase = (phase + frequency / Rate) % 1f;
             subPhase = (subPhase + frequency * 0.5f / Rate) % 1f;
@@ -234,12 +250,31 @@ sealed unsafe class Audio
             float engine = MathF.Sin(p) + 0.55f * MathF.Sin(2 * p + 0.4f) + 0.38f * MathF.Sin(3 * p + 1.1f)
                 + (0.12f + 0.2f * load) * tone.Bite * MathF.Sin(5 * p) + tone.Rumble * MathF.Sin(subPhase * MathF.Tau);
             engine = MathF.Tanh(engine * (0.7f + 1.2f * load) + white * 0.1f * load);
+            if (tone.Roar > 0.001f) engine += (Jet(white) - engine) * tone.Roar;
 
             low1 += (white - low1) * (0.03f + 0.16f * wind);
             low2 += (low1 - low2) * 0.35f;
             rumble += (white - rumble) * 0.012f;
             block[i] = volume * (engine * (0.10f + 0.13f * load) + low2 * wind * 0.95f + rumble * wind * 1.4f);
+
+            // Rubber sings with a pitch that is never quite steady.
+            squeal += (squealTarget - squeal) * 0.0009f;
+            if (squeal < 0.001f) continue;
+            squealDrift += (white - squealDrift) * 0.0015f;
+            squealPhase = (squealPhase + (760f + 200f * squeal + 5200f * squealDrift) / Rate) % 1f;
+            float sing = MathF.Sin(squealPhase * MathF.Tau);
+            block[i] += squeal * (0.11f * MathF.Tanh(2.2f * sing + 0.7f * MathF.Sin(2f * squealPhase * MathF.Tau + 0.6f)) + 0.35f * (low1 - low2));
         }
+    }
+
+    /// <summary>No pistons: a lot of hot air, with the high song of a turbine on top.</summary>
+    float Jet(float white)
+    {
+        whine = (whine + (620f + 1500f * rpm) / Rate) % 1f;
+        roar1 += (white - roar1) * (0.05f + 0.13f * load);
+        roar2 += (roar1 - roar2) * 0.3f;
+        float song = MathF.Sin(whine * MathF.Tau) + 0.5f * MathF.Sin(whine * MathF.Tau * 2f + 0.7f) + 0.25f * MathF.Sin(whine * MathF.Tau * 3f);
+        return MathF.Tanh(roar2 * (3.2f + 4f * load) + rumble * 7f * (0.5f + load)) + song * 0.085f * (0.4f + 0.6f * rpm);
     }
 
     void Play(Pool? sound, float volume = 1f, float pitch = 1f, float pan = 0f) =>
@@ -265,6 +300,7 @@ sealed unsafe class Audio
     /// <param name="volume">1 right in front of the player, less further away.</param>
     public void Explosion(float pan, float volume) => Play(explosion, volume, 0.95f + 0.1f * noise.NextSingle(), pan);
     public void Reload() => Play(reload, 0.55f);
+    public void SonicBoom() => Play(bang, 1f);
     /// <summary>The light switch.</summary>
     public void Click(bool on) => Play(click, 0.8f, on ? 1.15f : 0.85f);
 

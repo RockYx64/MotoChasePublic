@@ -22,6 +22,8 @@ sealed class Lighting
     /// <summary>How much brighter the motorcycle's headlight makes things.</summary>
     public required Vector3 Headlight { get; init; }
     public bool IsNight { get; init; }
+    /// <summary>How much further than usual one can see before everything disappears in the haze.</summary>
+    public float Clearness { get; init; } = 1f;
 
     public static readonly Lighting Day = new()
     {
@@ -50,6 +52,18 @@ sealed class Lighting
         SoftGlow = 0.12f,
         Headlight = new(1.75f, 1.62f, 1.28f),
         IsNight = true,
+    };
+
+    /// <summary>In the mountains the air is clear, and the haze over the valleys is blue.</summary>
+    static readonly Lighting mountainDay = Day.Clear(new(190, 216, 234, 255)), mountainNight = Night.Clear(new(34, 48, 82, 255));
+
+    public static Lighting Of(Track track, bool night) =>
+        track.Kind == TrackKind.Mountain ? (night ? mountainNight : mountainDay) : night ? Night : Day;
+
+    Lighting Clear(Color haze) => new()
+    {
+        AmbientLow = AmbientLow, AmbientHigh = AmbientHigh, Sun = Sun, SunDirection = SunDirection, Haze = haze, Horizon = Horizon, HillTint = HillTint,
+        CloudTint = CloudTint, SoftGlow = SoftGlow, Headlight = Headlight, IsNight = IsNight, Clearness = 1.6f,
     };
 }
 

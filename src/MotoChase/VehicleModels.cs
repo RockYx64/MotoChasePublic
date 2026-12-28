@@ -8,7 +8,7 @@ enum VehicleClass { Car, Van, Heavy, Silly, Granny }
 enum HornSound { Car, Truck, Jingle, Duck, Moo, Cucaracha }
 
 /// <summary>A kind of vehicle: size, look and character. Models face -Z with the origin on the road.</summary>
-sealed class VehicleType
+class VehicleType
 {
     public required string Name;
     public required float Length, Width, Height;

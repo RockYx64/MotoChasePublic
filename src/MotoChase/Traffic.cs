@@ -3,7 +3,7 @@ using Raylib_cs;
 
 namespace MotoChase;
 
-sealed class Vehicle
+class Vehicle
 {
     public required VehicleType Type;
     public int Paint;
@@ -11,6 +11,8 @@ sealed class Vehicle
     public double S;
     /// <summary>Speed along the road, negative for oncoming vehicles. The desired speed has no direction.</summary>
     public float X, Speed, DesiredSpeed;
+    /// <summary>Height of the wheels, or of the middle of whatever flies.</summary>
+    public float Y;
     /// <summary>+1 drives the player's way, -1 comes towards the player.</summary>
     public int Direction = 1;
     public int Lane, TargetLane;
@@ -62,7 +64,6 @@ readonly record struct Obstacle(double S, float X, float Speed, float HalfWidth 
 
 sealed class Traffic
 {
-    const float SpawnAhead = 480f, SpawnBehind = 170f;
     const float SignalDuration = 1.4f, ChangeDuration = 2.4f, HurriedSignal = 0.3f, HurriedChange = 1.3f;
     const float SillyChance = 0.13f;
     /// <summary>How far away drivers notice the player's headlight flashing.</summary>
@@ -94,7 +95,8 @@ sealed class Traffic
     /// <summary>How much further than usual the player can see. New vehicles appear at the end of it.</summary>
     public float Sight = 1f;
 
-    float Horizon => SpawnAhead * Sight;
+    /// <summary>Not further than <see cref="RoadPath"/> knows the road.</summary>
+    float Horizon => MathF.Min(Track.SpawnAhead * Sight, 1350f);
 
     /// <summary>Raised when a driver honks at the player.</summary>
     public Action<Vehicle>? Honk;
@@ -120,7 +122,7 @@ sealed class Traffic
         {
             // Oncoming traffic arrives twice as fast, so it starts further away.
             double s = player.S + (track.Direction(lane) > 0 ? 90 : 190) + rng.Range(0, 60);
-            while (s < player.S + SpawnAhead)
+            while (s < player.S + Horizon)
             {
                 Vehicle v = Spawn(lane, s);
                 s = v.S + v.HalfLength + Gap(lane, Progress(0f), player);
@@ -194,6 +196,7 @@ sealed class Traffic
         bool forHeavies = lane >= Track.FirstHeavyLane;
         VehicleType[] choice = forHeavies && roll < Track.HeavyShare ? heavies : roll > 0.87f ? vans : cars;
         VehicleType type = choice[rng.Next(choice.Length)];
+        while (type.Length > Track.LongestVehicle) type = choice[rng.Next(choice.Length)];
         if (rng.NextSingle() < SillyChance)
         {
             VehicleType candidate = silly[rng.Next(silly.Length)];
@@ -244,7 +247,7 @@ sealed class Traffic
             if (v.StepsAside) MoveAside(v, player, dt);
             else ChangeLanes(v, player, difficulty, dt);
         }
-        Vehicles.RemoveAll(v => v.S > player.S + Horizon + 90 || v.S < player.S - SpawnBehind - 40);
+        Vehicles.RemoveAll(v => v.S > player.S + Horizon + 90 || v.S < player.S - Track.SpawnBehind - 40);
         Refill(player, difficulty);
     }
 
@@ -267,10 +270,10 @@ sealed class Traffic
                 nextGap[lane] = Gap(lane, difficulty, player);
             }
             // Slow players get overtaken by traffic that arrives from behind.
-            else if (Track.LaneSpeed[lane] > player.Speed + 2f && back > player.S - SpawnBehind + nextGap[lane] + 20f)
+            else if (Track.LaneSpeed[lane] > player.Speed + 2f && back > player.S - Track.SpawnBehind + nextGap[lane] + 20f)
             {
                 // Already behind the player, so it does not count as overtaken.
-                Spawn(lane, player.S - SpawnBehind).Overtaken = true;
+                Spawn(lane, player.S - Track.SpawnBehind).Overtaken = true;
                 nextGap[lane] = Gap(lane, difficulty);
             }
         }
@@ -324,7 +327,7 @@ sealed class Traffic
 
         // Whoever comes the other way has to be noticed much earlier.
         float wanted = 4f + speed * 0.9f + MathF.Max(0f, -leaderSpeed);
-        float desired = v.MadeRoom && v.StepsAside ? v.DesiredSpeed * 0.85f : v.DesiredSpeed;
+        float bend = Track.BendSpeed(v.S, way), desired = MathF.Min(bend, v.MadeRoom && v.StepsAside ? v.DesiredSpeed * 0.85f : v.DesiredSpeed);
         float acceleration;
         if (gap < wanted)
         {
@@ -333,6 +336,7 @@ sealed class Traffic
             if (closing <= 0f && gap > wanted * 0.5f) acceleration = 0f;
         }
         else acceleration = 2.2f * (1f - speed / desired);
+        if (speed > bend) acceleration = MathF.Min(acceleration, MathF.Max(-6f, 2f * (bend - speed)));
 
         v.Braking = acceleration < -2.5f;
         speed = MathF.Max(0f, speed + acceleration * dt);
@@ -589,10 +593,11 @@ sealed class Traffic
         ? (v.TargetLane - v.Lane) * (v.Hurry ? 0.16f : 0.11f) * MathF.Sin(MathF.PI * Math.Clamp(v.ChangeProgress, 0f, 1f))
         : v.AsideTime > 0f ? Math.Clamp(v.AsideTarget - v.Aside, -1f, 1f) * 0.09f * v.Direction : 0f;
 
-    static Matrix4x4 Place(Vehicle v, double origin)
+    Matrix4x4 Place(Vehicle v, double origin)
     {
-        float yaw = Yaw(v);
-        return Matrix4x4.CreateRotationY(v.Direction > 0 ? -yaw : MathF.PI - yaw) * Matrix4x4.CreateTranslation(v.X, 0, -(float)(v.S - origin));
+        // In a bend the body leans to the outside, and most of all if it is a tall one.
+        float yaw = Yaw(v), roll = Math.Clamp(Track.Curvature(v.S) * v.Speed * v.Speed * (v.Type.Heavy ? 0.016f : 0.011f), -0.07f, 0.07f);
+        return Matrix4x4.CreateRotationY(v.Direction > 0 ? -yaw : MathF.PI - yaw) * Matrix4x4.CreateRotationZ(roll) * Matrix4x4.CreateTranslation(v.X, 0, -(float)(v.S - origin));
     }
 
     /// <summary>True while a driver who flashes the headlights has them on.</summary>
@@ -603,7 +608,9 @@ sealed class Traffic
         bool blinkOn = blinkClock % 0.7f < 0.38f;
         foreach (Vehicle v in Vehicles)
         {
-            Matrix4x4 m = Place(v, origin);
+            Matrix4x4 m = Place(v, origin), stand = Stand(r, v, m);
+            if (!r.Sees(Vector3.Transform(m.Translation, stand), v.Type.Length)) continue;
+            r.BeginRigid(stand);
             r.Draw(v.Type.Paints[v.Paint], m);
 
             if (v.AngryTime > 0f)
@@ -637,20 +644,26 @@ sealed class Traffic
             void Lamp(Vector3 position, Vector3 size, Color color) =>
                 r.Draw(r.GlowCube, Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(position) * m, color);
         }
+        r.EndRigid();
     }
 
+    /// <summary>Where the vehicle really is. The wheels are on the road, also those of a long one in a hairpin.</summary>
+    static Matrix4x4 Stand(Renderer r, Vehicle v, Matrix4x4 place) => r.Path.Stand(place.Translation, v.HalfLength * 0.6f);
+
     /// <summary>Light that shines out of the lamps. Belongs between <see cref="Renderer.BeginGlow"/> and EndGlow.</summary>
-    /// <param name="viewZ">Forward direction of the camera along z: -1 looks ahead, +1 looks back.</param>
-    public void DrawLights(Renderer r, double origin, bool night, float viewZ)
+    public void DrawLights(Renderer r, double origin, bool night)
     {
         foreach (Vehicle v in Vehicles)
         {
             bool highBeam = HighBeam(v);
             if (!night && !highBeam) continue;
-            Matrix4x4 m = Place(v, origin);
-            Vector3 lamp = v.Type.Lamp;
+            Matrix4x4 m = Place(v, origin), stand = Stand(r, v, m), real = m * stand;
+            if (!r.Sees(real.Translation, 30f)) continue;
+            Vector3 lamp = v.Type.Lamp, towards = Vector3.Normalize(r.Eye - real.Translation);
             // Only the end of the vehicle that can be seen from here matters.
-            bool frontVisible = v.Direction * viewZ > -0.75f, rearVisible = v.Direction * viewZ < 0.75f;
+            float front = -Vector3.Dot(new(real.M31, real.M32, real.M33), towards);
+            bool frontVisible = front > -0.2f, rearVisible = front < 0.2f;
+            r.BeginRigid(stand);
             foreach (int side in Util.Sides)
             {
                 if (frontVisible)
@@ -658,6 +671,7 @@ sealed class Traffic
                 if (night && rearVisible)
                     r.Halo(Vector3.Transform(new(side * lamp.X, lamp.Y, lamp.Z + 0.05f), m), v.Braking ? 1.2f : 0.75f, Util.Fade(TailLight, v.Braking ? 1f : 0.85f));
             }
+            r.EndRigid();
             if (night) r.LightPool(Matrix4x4.CreateTranslation(0, 0.05f, -lamp.Z) * m, Util.Fade(HeadLight, highBeam ? 0.6f : 0.34f));
         }
     }

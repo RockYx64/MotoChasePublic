@@ -7,7 +7,11 @@ namespace MotoChase;
 /// <param name="Steer">Handlebar angle in radians, positive to the right.</param>
 /// <param name="Light">Whether the headlight is on.</param>
 /// <param name="Recoil">1 right after a shot, then back to 0.</param>
-readonly record struct BikeState(float Steer, float Speed, float Rpm, int Gear, bool Light, float Recoil = 0f);
+/// <param name="Flying">The jet is in the air, with its wheels folded away.</param>
+/// <param name="Burn">How long the flame of the jet is; 1 is full throttle.</param>
+/// <param name="Bank">How far the jet leans to the right, for its artificial horizon.</param>
+readonly record struct BikeState(float Steer, float Speed, float Rpm, int Gear, bool Light, float Recoil = 0f, bool Flying = false, float Burn = 0f,
+    float Bank = 0f);
 
 /// <summary>
 /// The parts in which the motorbikes, the car and the tank differ. Bike coordinates: origin on the road between the
@@ -18,6 +22,12 @@ sealed class BikeShape
     public readonly MeshBuilder Body = new(), Glass = new();
     /// <summary>The barrel of a cannon, which jumps back with every shot.</summary>
     public readonly MeshBuilder Barrel = new();
+    /// <summary>What only a jet has: wheels that fold away, and a flame that starts at z = 0 and is one metre long.</summary>
+    public readonly MeshBuilder Wheels = new(), Flame = new();
+    public Vector3 Nozzle { get; init; }
+    /// <summary>Its artificial horizon, and where that is on the instruments. Also means that the screen shows Mach numbers instead of gears.</summary>
+    public readonly MeshBuilder Horizon = new();
+    public Vector3 HorizonPlace { get; init; }
     /// <summary>Everything that turns with the handlebar, measured from <see cref="SteeringPivot"/>.</summary>
     public readonly MeshBuilder Handlebar = new();
     public required Vector3 SteeringPivot { get; init; }
@@ -95,13 +105,14 @@ sealed class BikeShape
 /// <param name="Place">Measured like the parts of the steering wheel itself.</param>
 /// <param name="Twist">Turns the hand so that it follows the rim, in radians.</param>
 /// <param name="Elbow">Where the arm comes from, in bike coordinates. It does not move with the wheel.</param>
-readonly record struct WheelGrip(Vector3 Place, float Twist, Vector3 Elbow);
+/// <param name="Still">Holds something next to the steering, such as the throttle of the jet.</param>
+readonly record struct WheelGrip(Vector3 Place, float Twist, Vector3 Elbow, bool Still = false);
 
 /// <summary>A motorbike, the car or the tank without its rider.</summary>
 sealed class BikeModel
 {
     readonly BikeShape shape;
-    readonly Mesh body, glass, barrel, handlebar, leftMirror, rightMirror, needle, lampOn, lampOff;
+    readonly Mesh body, glass, barrel, handlebar, leftMirror, rightMirror, needle, lampOn, lampOff, wheels, flame, horizon;
     readonly Mesh? innerMirror;
     readonly Mesh[] digits = [];
 
@@ -113,11 +124,13 @@ sealed class BikeModel
             BikeKind.Cc1000 => SportBikes.Thousand(),
             BikeKind.Tank => PoliteTank.Create(),
             BikeKind.Nussat => EstateCar.Create(),
+            BikeKind.JetLag => FighterJet.Create(),
             _ => BeginnerBike.Create(),
         };
         body = shape.Body.Build();
         glass = shape.Glass.Build();
         barrel = shape.Barrel.Build();
+        (wheels, flame, horizon) = (shape.Wheels.Build(), shape.Flame.Build(), shape.Horizon.Build());
         handlebar = shape.Handlebar.Build();
         // The picture is filmed looking backwards, so each mirror shows it flipped. Both include the middle.
         leftMirror = BuildMirror(-1, 1f, 0.4f);
@@ -177,13 +190,13 @@ sealed class BikeModel
     {
         Matrix4x4 bar = Handlebar(transform, steer);
         if (shape.Grips.Length == 0) return [bar, bar];
-        Matrix4x4 wheel = Handlebar(Matrix4x4.Identity, steer);
+        Matrix4x4 turned = Handlebar(Matrix4x4.Identity, steer), straight = Handlebar(Matrix4x4.Identity, 0f);
         return [.. shape.Grips.Select((grip, i) =>
         {
             // The arms are made for a handlebar. Each one is moved to the rim and then turned towards its elbow.
             int side = Util.Sides[i];
             Vector3 hand = new(side * 0.35f, 0.036f, 0.062f), arm = Vector3.Normalize(new(side * 0.115f, -0.286f, 0.84f));
-            Vector3 place = Vector3.Transform(grip.Place, wheel), wanted = Vector3.Normalize(grip.Elbow - place);
+            Vector3 place = Vector3.Transform(grip.Place, grip.Still ? straight : turned), wanted = Vector3.Normalize(grip.Elbow - place);
             Matrix4x4 twist = Matrix4x4.CreateRotationZ(grip.Twist);
             arm = Vector3.Transform(arm, twist);
             Quaternion aim = Quaternion.Normalize(new(Vector3.Cross(arm, wanted), 1f + Vector3.Dot(arm, wanted)));
@@ -200,6 +213,15 @@ sealed class BikeModel
         Matrix4x4 dial = shape.DialFrame * (shape.DialOnBody ? still : bar);
         r.Draw(handlebar, bar);
         if (barrel.VertexCount > 0) r.Draw(barrel, Matrix4x4.CreateTranslation(0, 0, 0.55f * state.Recoil * state.Recoil) * transform);
+        if (wheels.VertexCount > 0 && !state.Flying) r.Draw(wheels, transform);
+        if (state.Burn > 0f)
+        {
+            // One can see through it, so it must not hide what is drawn behind it later.
+            Rlgl.DisableDepthMask();
+            r.Draw(flame, Matrix4x4.CreateScale(0.8f + 0.2f * state.Burn, 0.8f + 0.2f * state.Burn, state.Burn) * Matrix4x4.CreateTranslation(shape.Nozzle) * transform);
+            Rlgl.EnableDepthMask();
+        }
+        if (horizon.VertexCount > 0) r.Draw(horizon, Matrix4x4.CreateRotationZ(state.Bank) * Matrix4x4.CreateTranslation(shape.HorizonPlace) * dial);
         Lamp(shape.LightIndicator, new(0.024f, 0.024f, 0.006f), state.Light ? new(70, 150, 255, 255) : new(26, 40, 66, 255));
         if (shape.DialRange > 0f)
         {
@@ -224,6 +246,11 @@ sealed class BikeModel
             float revs = Math.Clamp(s.Rpm, 0.02f, 1f) * width;
             Lamp(new(revs / 2 - width / 2, 0.041f, 0.003f), new(revs, 0.013f, 0.004f), s.Rpm > 0.93f ? Palette.Red : new(120, 200, 255, 255));
             int kmh = Hud.Kmh(s.Speed);
+            if (horizon.VertexCount > 0)
+            {
+                for (int place = 0; place < 4 && (place == 0 || kmh > 0); place++, kmh /= 10) Digit(kmh % 10, 0.052f - place * 0.044f, -0.008f, 0.0108f, Palette.White);
+                return;
+            }
             for (int place = 0; place < 3 && (place == 0 || kmh > 0); place++, kmh /= 10) Digit(kmh % 10, 0.012f - place * 0.044f, -0.008f, 0.0108f, Palette.White);
             Digit(s.Gear + 1, 0.077f, 0.002f, 0.0072f, Palette.Orange);
         }

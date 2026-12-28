@@ -285,6 +285,7 @@ sealed class ForestScenery : Scenery
             else if (night) DrawEyes(side);
         }
 
+        DrawArrows(r, Track, k, chunk, Track.RailX + 0.95f, ChunkLength / 2);
         if (Mod(k, 23) == 7) Put(warning, 5.9f, -9f, 0f);
         if (Mod(k, 37) == 11) Put(bear, 6.1f, -5f, -0.35f);
 

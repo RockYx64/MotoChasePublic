@@ -163,10 +163,27 @@ static class Rider
     public const int Head = 0, Neck = 1, Pelvis = 2, ElbowL = 3, HandL = 4, ElbowR = 5, HandR = 6,
         KneeL = 7, FootL = 8, KneeR = 9, FootR = 10, JointCount = 11;
 
+    /// <summary>On foot in the showroom, with the knees a little bent.</summary>
+    public static readonly Vector3[] Standing =
+    [
+        new(0, 1.70f, -0.06f), new(0, 1.47f, 0f), new(0, 0.98f, 0.03f),
+        new(-0.36f, 1.17f, 0.08f), new(-0.33f, 0.88f, -0.1f),
+        new(0.36f, 1.17f, 0.08f), new(0.33f, 0.88f, -0.1f),
+        new(-0.17f, 0.53f, -0.1f), new(-0.2f, 0.05f, 0.08f),
+        new(0.17f, 0.53f, -0.1f), new(0.2f, 0.05f, 0.08f),
+    ];
+
     /// <summary>Puts the rider onto a bike.</summary>
-    /// <param name="onRoof">How far the rider has climbed onto the roof, from 0 to 1. Without a roof nothing happens.</param>
-    public static void Pose(BikeType type, Matrix4x4 bike, Span<Vector3> joints, float onRoof = 0f)
+    public static void Pose(BikeType type, Matrix4x4 bike, Span<Vector3> joints)
     {
-        for (int i = 0; i < JointCount; i++) joints[i] = Vector3.Transform(Vector3.Lerp(type.Pose[i], (type.RoofPose ?? type.Pose)[i], onRoof), bike);
+        for (int i = 0; i < JointCount; i++) joints[i] = Vector3.Transform(type.Pose[i], bike);
+    }
+
+    /// <summary>Puts the rider onto the floor.</summary>
+    public static void Stand(Outfit outfit, Matrix4x4 place, Span<Vector3> joints)
+    {
+        // The player's own boots are thicker than those from the shop.
+        var soles = new Vector3(0, outfit.Suit == SuitKind.Own ? 0.05f : 0f, 0);
+        for (int i = 0; i < JointCount; i++) joints[i] = Vector3.Transform(Standing[i] + soles, place);
     }
 }

@@ -7,7 +7,7 @@ namespace MotoChase;
 enum SignStyle { Normal, Strong, Warning }
 
 /// <summary>What is on the screen while riding: score, combo, speed, signs and speech bubbles.</summary>
-sealed class Hud(Ui ui, Settings settings)
+sealed partial class Hud(Ui ui, Settings settings)
 {
     sealed class Sign
     {
@@ -20,6 +20,8 @@ sealed class Hud(Ui ui, Settings settings)
     static readonly Color Plate = Util.Fade(Ui.Black, 0.8f);
 
     readonly List<Sign> signs = [];
+    /// <summary>Shows for which bend the player is too fast.</summary>
+    public readonly BendSign Bend = new(ui);
     int lastMultiplier = 1;
     float comboFlash, time, wheelieTime;
 
@@ -67,6 +69,7 @@ sealed class Hud(Ui ui, Settings settings)
         if (bike.Manual) DrawShift(bike);
         DrawLight(light);
         if (bike.Type.HasCannon) DrawCannon(loaded);
+        Bend.Draw();
         DrawSigns();
         if (hint > 0f) DrawHint(bike.Type, hint);
     }
@@ -248,9 +251,14 @@ sealed class Hud(Ui ui, Settings settings)
         bool aside = settings.ThirdPerson;
         float top = aside ? ui.Height - 130f : ui.Height * 0.70f;
         Row(top, ("Gas", Keys(GameAction.Gas)), ("Brake", Keys(GameAction.Brake)),
-            (type.IsBike ? "Lean" : "Steer", [.. Keys(GameAction.LeanLeft), .. Keys(GameAction.LeanRight)]), ("Look around", ["MOUSE"]));
+            (type.Flies ? "Bank" : type.IsBike ? "Lean" : "Steer", [.. Keys(GameAction.LeanLeft), .. Keys(GameAction.LeanRight)]), ("Look around", ["MOUSE"]));
         List<(string, string[])> more = [];
-        if (settings.ManualGears) more.Add(("Shift", [.. Keys(GameAction.GearDown), .. Keys(GameAction.GearUp)]));
+        if (type.Flies)
+        {
+            more.Add(("Climb", Keys(GameAction.GearUp)));
+            more.Add(("Dive", Keys(GameAction.GearDown)));
+        }
+        else if (settings.ManualGears) more.Add(("Shift", [.. Keys(GameAction.GearDown), .. Keys(GameAction.GearUp)]));
         if (type.IsBike) more.Add(("Wheelie", Keys(GameAction.Wheelie)));
         if (type.HasCannon) more.Add(("Fire", [.. Keys(GameAction.Wheelie), "CLICK"]));
         more.Add(("Light", Keys(GameAction.Light)));
@@ -304,12 +312,13 @@ sealed class Hud(Ui ui, Settings settings)
 
     void SpeedLines(Bike bike)
     {
-        float strength = Math.Clamp((bike.Speed - 45f) / 25f, 0f, 1f);
+        // The jet needs a bit more to look fast.
+        float share = Game.FastSpeed / bike.Type.FastSpeed, speed = bike.Speed * share, strength = Math.Clamp((speed - 45f) / 25f, 0f, 1f);
         if (strength <= 0f) return;
-        int frame = (int)(bike.S / 6);
+        int frame = (int)(bike.S * share / 6);
         var center = new Vector2(ui.Width / 2, ui.Height * 0.44f);
         float reach = new Vector2(ui.Width, ui.Height).Length() / 2;
-        int count = 26 + (int)(16f * Math.Clamp((bike.Speed - 70f) / 35f, 0f, 1f));
+        int count = 26 + (int)(16f * Math.Clamp((speed - 70f) / 35f, 0f, 1f));
         for (int i = 0; i < count; i++)
         {
             (float sin, float cos) = MathF.SinCos(MathF.Tau * Util.Hash01(i, frame, 1));

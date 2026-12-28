@@ -25,7 +25,7 @@ sealed class Settings
     [
         ("Gas", [KeyboardKey.W, KeyboardKey.Up]), ("Brake", [KeyboardKey.S, KeyboardKey.Down]),
         ("Steer / lean left", [KeyboardKey.A, KeyboardKey.Left]), ("Steer / lean right", [KeyboardKey.D, KeyboardKey.Right]),
-        ("Shift up", [KeyboardKey.E, KeyboardKey.Null]), ("Shift down", [KeyboardKey.Q, KeyboardKey.Null]),
+        ("Shift up / climb", [KeyboardKey.E, KeyboardKey.PageUp]), ("Shift down / dive", [KeyboardKey.Q, KeyboardKey.PageDown]),
         ("Wheelie / fire", [KeyboardKey.LeftControl, KeyboardKey.Null]), ("Headlight", [KeyboardKey.F, KeyboardKey.Null]),
         ("First / third person", [KeyboardKey.V, KeyboardKey.Null]), ("Ride / ride again", [KeyboardKey.Space, KeyboardKey.R]),
         ("Pause", [KeyboardKey.P, KeyboardKey.Null]), ("Fullscreen", [KeyboardKey.F11, KeyboardKey.Null]),
@@ -147,7 +147,7 @@ sealed class Settings
             if (parts[0] == nameof(LastVersion)) LastVersion = parts[1];
             if (parts[0] == nameof(ManualGears)) ManualGears = parts[1] == bool.TrueString;
             if (parts[0] == nameof(DeveloperMode)) DeveloperMode = parts[1] == bool.TrueString;
-            if (parts[0] == nameof(Track)) Track = parts[1] == nameof(TrackKind.CountryRoad) ? TrackKind.CountryRoad : TrackKind.Highway;
+            if (parts[0] == nameof(Track)) Track = (TrackKind)Math.Max(0, Array.IndexOf(Enum.GetNames<TrackKind>(), parts[1]));
             if (parts[0] == nameof(Night)) Night = parts[1] == bool.TrueString;
             if (parts[0] == nameof(FreeRoam)) FreeRoam = parts[1] == bool.TrueString;
             if (parts[0] == nameof(Density)) Density = (TrafficDensity)Math.Max(0, Array.IndexOf(Enum.GetNames<TrafficDensity>(), parts[1]));

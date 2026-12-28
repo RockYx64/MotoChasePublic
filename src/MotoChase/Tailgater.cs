@@ -6,8 +6,9 @@ namespace MotoChase;
 /// </summary>
 sealed class Tailgater(Traffic traffic, VehicleType type, Random rng)
 {
-    /// <summary>Below 80 km/h her patience runs out, above 104 km/h she cannot keep up.</summary>
-    public const float SlowSpeed = 22f, EscapeSpeed = 29f;
+    /// <summary>Below the first speed her patience runs out, above the second one she cannot keep up.</summary>
+    float SlowSpeed => traffic.Track.SlowSpeed;
+    float EscapeSpeed => traffic.Track.EscapeSpeed;
 
     const float SpawnDistance = 95f;
 
@@ -66,7 +67,7 @@ sealed class Tailgater(Traffic traffic, VehicleType type, Random rng)
 
     void Wait(Bike bike, float dt)
     {
-        // Ten seconds at just under 80 km/h, four when standing still.
+        // Ten seconds just below that speed, four when standing still.
         float slow = 1f - bike.Speed / SlowSpeed;
         anger = Math.Clamp(anger + dt * (slow > 0f ? 0.10f + 0.15f * slow : -0.2f), 0f, 1f);
         if (anger < 0.05f) warned = false;
@@ -142,7 +143,7 @@ sealed class Tailgater(Traffic traffic, VehicleType type, Random rng)
 
             default:
                 bool ahead = gap < 0f;
-                wantedSpeed = ahead ? 33f : 16f;
+                wantedSpeed = (ahead ? 1.5f : 0.73f) * SlowSpeed;
                 wantedX = v.X < 0f && traffic.Track.Direction(0) > 0 ? -Shoulder : Shoulder;
                 if (!ahead && stateTime > 3f && bike.Speed < SlowSpeed) Enter(v, ChaseState.Approach);
                 break;

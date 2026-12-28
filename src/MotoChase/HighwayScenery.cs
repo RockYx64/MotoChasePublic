@@ -153,6 +153,7 @@ sealed class HighwayScenery : Scenery
         bool hasBridge = Mod(k, 41) == 23;
         if (hasBridge) r.Draw(bridge, chunk);
         if (Mod(k, 29) == 12) r.Draw(gantry, chunk);
+        if (!hasBridge) DrawArrows(r, Track, k, chunk, Track.RailX + 1.4f, ChunkLength);
 
         for (int side = -1; side <= 1; side += 2)
         {

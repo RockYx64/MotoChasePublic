@@ -101,7 +101,7 @@ static Controls ReadControls(Settings settings, bool start, bool light, bool vie
         Down(GameAction.LeanRight) - Down(GameAction.LeanLeft), Down(GameAction.Gas), Down(GameAction.Brake),
         mouse ? Raylib.GetMouseDelta() : Vector2.Zero,
         start, light, Pressed(GameAction.GearUp) - Pressed(GameAction.GearDown), settings.Down(GameAction.Wheelie),
-        mouseFires && Raylib.IsMouseButtonDown(MouseButton.Left), view);
+        mouseFires && Raylib.IsMouseButtonDown(MouseButton.Left), view, Down(GameAction.GearUp) - Down(GameAction.GearDown));
 }
 
 static MenuInput ReadMenuInput()

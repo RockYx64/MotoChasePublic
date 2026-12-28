@@ -98,6 +98,23 @@ sealed class Particles(Random rng)
             });
     }
 
+    /// <summary>Thick smoke, for whatever falls from the sky and burns.</summary>
+    public void Plume(double s, float x, float y, float speed)
+    {
+        byte shade = (byte)rng.Next(58, 120);
+        items.Add(new Particle
+        {
+            S = s, X = x + rng.Range(-0.8f, 0.8f), Y = y + rng.Range(-0.4f, 1.2f), Life = rng.Range(1.6f, 3f), Size = rng.Range(1.4f, 2.6f), Growth = 1.7f, Gravity = -1.6f,
+            Smoke = true, Velocity = new(rng.Range(-1.2f, 1.2f), rng.Range(1f, 3.5f), speed), Color = new(shade, shade, (byte)(shade + 8), (byte)255),
+        });
+        if (rng.Next(2) == 0)
+            items.Add(new Particle
+            {
+                S = s, X = x + rng.Range(-0.8f, 0.8f), Y = y + rng.Range(0f, 1f), Life = rng.Range(0.3f, 0.6f), Size = rng.Range(1f, 2f), Growth = 1f, Gravity = -4f,
+                Fire = true, Velocity = new(rng.Range(-1f, 1f), rng.Range(1f, 4f), speed),
+            });
+    }
+
     /// <summary>What comes out of a gun together with the shell.</summary>
     public void MuzzleFlash(double s, float x, float y, float speed)
     {

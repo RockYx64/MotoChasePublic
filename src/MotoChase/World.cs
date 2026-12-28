@@ -9,8 +9,14 @@ sealed class World
     const int ViewDistance = 15;
 
     readonly Mesh daySky, nightSky, stars, hills, clouds;
-    readonly HighwayScenery highway = new();
-    readonly ForestScenery forest = new();
+    /// <summary>One for every road, in the order of <see cref="TrackKind"/>.</summary>
+    readonly Scenery[] sceneries = [new HighwayScenery(), new ForestScenery(), new MountainScenery()];
+    /// <summary>The same places as the jet sees them.</summary>
+    static readonly Func<Landscape>[] fromAbove = [() => new FarmlandFromAbove(), () => new ForestFromAbove(), () => new MountainsFromAbove()];
+    /// <summary>Built when somebody flies there for the first time, because most players never do.</summary>
+    readonly Landscape?[] landscapes = new Landscape?[fromAbove.Length];
+    /// <summary>How much further away the sky is for the jet, so that it stays behind everything the jet can see.</summary>
+    const float SkyFromAbove = 3.5f;
     float skyYaw, cloudDrift, time;
 
     public World()
@@ -129,7 +135,7 @@ sealed class World
     /// <param name="travelled">Metres moved since the last call; curves turn the sky accordingly.</param>
     public void Update(Track track, double s, float travelled, float dt)
     {
-        skyYaw += 2f * track.Bend(s).X * travelled;
+        skyYaw += track.Curvature(s) * travelled;
         cloudDrift += dt * 0.004f;
         time += dt;
     }
@@ -139,21 +145,24 @@ sealed class World
     /// <param name="sight">How much further than usual one can see ahead.</param>
     public void Draw(Renderer r, Track track, Lighting light, double origin, Vector3 cameraPosition, float viewZ, float? lampZ, float sight = 1f)
     {
-        Matrix4x4 at = Matrix4x4.CreateTranslation(cameraPosition), turned = Matrix4x4.CreateRotationY(skyYaw) * at;
-        r.Draw(light.IsNight ? nightSky : daySky, at);
+        // Uphill the picture is tilted together with the road, but the sky is not.
+        Matrix4x4 at = Matrix4x4.CreateScale(track.FromAbove ? SkyFromAbove : 1f) * r.Path.Tilt * Matrix4x4.CreateTranslation(cameraPosition);
+        Matrix4x4 turned = Matrix4x4.CreateRotationY(track.Heading?.Invoke(origin) ?? skyYaw) * at;
+        r.Draw(light.IsNight ? nightSky : daySky, track.Heading == null ? at : turned);
         if (light.IsNight) r.Draw(stars, turned);
         r.Draw(clouds, Matrix4x4.CreateRotationY(cloudDrift) * turned, light.CloudTint);
-        r.Draw(hills, turned, light.HillTint);
-
-        Scenery scenery = track.Kind == TrackKind.Highway ? highway : forest;
-        const double length = Scenery.ChunkLength;
-        int current = (int)Math.Floor(origin / length);
-        int ahead = viewZ < 0.75f ? (int)MathF.Ceiling(ViewDistance * sight) : 3, behind = viewZ > -0.75f ? ViewDistance : 4;
-        for (int k = current - behind; k < current + ahead; k++)
+        if (track.FromAbove)
         {
-            Matrix4x4 chunk = Matrix4x4.CreateTranslation(0, 0, -(float)(k * length - origin));
-            scenery.DrawChunk(r, k, chunk, time, light.IsNight);
-            if (lampZ is float lamp) scenery.DrawReflectors(r, chunk, lamp);
+            r.Draw(hills, turned, light.HillTint);
+            int kind = (int)track.Kind;
+            (landscapes[kind] ??= fromAbove[kind]()).Draw(r, origin, viewZ, time, light, sight);
+            return;
         }
+
+        Scenery scenery = sceneries[(int)track.Kind];
+        r.Draw(scenery.Horizon ?? hills, turned, light.HillTint);
+
+        int ahead = viewZ < 0.75f ? (int)MathF.Ceiling(ViewDistance * sight) : 3, behind = viewZ > -0.75f ? ViewDistance : 4;
+        scenery.Draw(r, origin, behind, ahead, time, light.IsNight, lampZ);
     }
 }

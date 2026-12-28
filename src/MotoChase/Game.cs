@@ -9,13 +9,14 @@ namespace MotoChase;
 /// <param name="Wheelie">The key for the wheelie is held. In the tank it fires the cannon.</param>
 /// <param name="Fire">Another way to fire: the left mouse button is held.</param>
 /// <param name="View">The key that changes between first and third person was pressed.</param>
+/// <param name="Climb">Only for the jet: +1 as long as the key for shifting up is held, -1 for the other one.</param>
 readonly record struct Controls(
     float Steer, float Throttle, float Brake, Vector2 Look, bool Start, bool Light = false, int Shift = 0, bool Wheelie = false, bool Fire = false,
-    bool View = false);
+    bool View = false, float Climb = 0f);
 
 enum Mode { Title, Riding, Crashed }
 
-sealed class Game
+sealed partial class Game
 {
     static readonly string[] Quips =
     [
@@ -40,6 +41,8 @@ sealed class Game
     /// <summary>One for every kind of bike.</summary>
     readonly BikeModel[] bikeModels = [.. BikeType.All.Select(type => new BikeModel(type))];
     readonly RiderModel riderModel = new();
+    /// <summary>What can be seen next to the menu on the title.</summary>
+    readonly Showroom showroom = new();
     readonly Ui ui = new();
     readonly Hud hud;
     readonly Menu menu;
@@ -52,7 +55,8 @@ sealed class Game
     readonly Particles particles;
     readonly Tailgater tailgater;
     readonly Cannon cannon;
-    readonly ChaseCamera chase = new();
+    readonly RideView ride = new();
+    readonly ChaseCamera chase;
     readonly RenderTexture2D rearView;
     /// <summary>One for every kind of bike.</summary>
     readonly Mesh[] shadows = [.. BikeType.All.Select(BuildShadow)];
@@ -95,26 +99,18 @@ sealed class Game
     float sight = 1f;
     /// <summary>While granny is behind a player who watches from outside: how far the mirror has slid into the picture, from 0 to 1.</summary>
     float mirrorShown;
-    /// <summary>While the rider tries on clothes on a car or a tank: how far they have climbed onto the roof, from 0 to 1.</summary>
-    float onRoof;
-    bool newRecord, paidOut, lightOn, shownNight;
+    bool newRecord, paidOut, lightOn;
     string quip = "";
-    /// <summary>The camera on the title screen glides between the whole scene, the things in the shop and the rider.</summary>
-    TitleView titleView = TitleView.Road;
 
-    Track Track => Track.Of(settings.Track);
-    Lighting Lighting => settings.Night ? Lighting.Night : Lighting.Day;
+    Track Track => Track.Of(settings.Track, Flying);
+    Lighting Lighting => Lighting.Of(Track, settings.Night);
     /// <summary>What the traffic needs to know about free roam; null in the classic mode.</summary>
     TrafficDensity? Density => settings.FreeRoam ? settings.Density : null;
     /// <summary>True while the player watches the ride from outside.</summary>
     bool Outside => Mode == Mode.Riding && settings.ThirdPerson;
-    HighScore HighScore => highScores[(int)settings.Track * 2 + (settings.Night ? 1 : 0)];
-    /// <summary>On the title the rider also tries on what is not paid for yet.</summary>
-    Outfit Outfit => Mode == Mode.Title
-        ? new(garage.Look, menu.ShownSuit.Kind, menu.ShownHelmet.Kind) : new(garage.Look, garage.Suit.Kind, garage.Helmet.Kind);
+    HighScore HighScore => HighScoreOf(settings.Track, settings.Night);
+    Outfit Outfit => new(garage.Look, garage.Suit.Kind, garage.Helmet.Kind);
     BikeModel BikeModel => bikeModels[(int)bike.Type.Kind];
-    /// <summary>True while the bike or the rider is what the player wants to look at.</summary>
-    bool Showroom => Mode == Mode.Title && (menu.ShowsShop || menu.ShowsRider);
 
     public Mode Mode { get; private set; }
     public bool Paused { get; private set; }
@@ -139,10 +135,12 @@ sealed class Game
         hud = new Hud(ui, settings);
         menu = new Menu(ui, settings, garage)
         {
+            Best = (road, night) => HighScoreOf(road, night).Value,
             VolumeChanged = () => audio?.Horn(HornSound.Car, 0f, 0.55f, 1f),
             Bought = () => audio?.Purchase(),
         };
-        highScores = [.. ((string[])["", "-highway-night", "-country-day", "-country-night"]).Select(road => new HighScore(
+        // The highway by day was there first, so its file has no name of its own.
+        highScores = [.. Track.All.SelectMany(road => (string[])[road.Kind == TrackKind.Highway ? "" : $"-{road.Id}-day", $"-{road.Id}-night"]).Select(road => new HighScore(
             highScorePath == null ? null : Path.Combine(Path.GetDirectoryName(highScorePath)!, Path.GetFileNameWithoutExtension(highScorePath) + road + ".txt")))];
         particles = new Particles(rng);
         VehicleType[] types = VehicleModels.BuildAll();
@@ -153,6 +151,7 @@ sealed class Game
             Shout = Say,
             Announce = (text, detail) => hud.AddSign(text, detail, SignStyle.Warning),
         };
+        chase = new ChaseCamera(ride);
         cannon = new Cannon(traffic, particles, rng) { Hit = Hit, Reloaded = () => audio?.Reload() };
         rearView = Raylib.LoadRenderTexture(1024, 320);
         Raylib.SetTextureFilter(rearView.Texture, TextureFilter.Bilinear);
@@ -168,18 +167,12 @@ sealed class Game
         cannon.Reset();
         particles.Clear();
         speeches.Clear();
-        ShowRoad();
+        // Nobody rides it, but its engine can be heard in the settings.
+        bike = new Bike { Type = garage.Bike, Speed = 25f, Rpm = 0.5f, Throttle = 0.35f };
         menu.Open();
     }
 
-    /// <summary>Puts the chosen road behind the title.</summary>
-    void ShowRoad()
-    {
-        bike = new Bike { Type = garage.Bike, X = Track.LaneX(Track.TitleLane), Speed = 25f, Gear = garage.Bike.IsBike ? 2 : 0 };
-        traffic.Sight = sight = 1f;
-        traffic.Reset(Track, new Obstacle(bike), Density);
-        lightOn = shownNight = settings.Night;
-    }
+    HighScore HighScoreOf(TrackKind road, bool night) => highScores[(int)road * 2 + (night ? 1 : 0)];
 
     public void Pause()
     {
@@ -225,9 +218,9 @@ sealed class Game
                 SaveScore();
                 ShowTitle();
                 break;
-            case MenuCommand.ChangeRoad:
+            case MenuCommand.ChangeRide:
                 ShowTitle();
-                menu.ChooseRoad();
+                menu.ChooseRide();
                 break;
             case MenuCommand.Quit: Quit = true; break;
         }
@@ -239,7 +232,7 @@ sealed class Game
         modeTime = 0f;
         const float speed = 25f;
         bike = new Bike { Type = garage.Bike, X = Track.LaneX(Track.StartLane), Speed = speed, Gear = garage.Bike.GearFor(speed), Rpm = 0.6f };
-        score = new Score(counts: !settings.FreeRoam);
+        score = new Score(counts: !settings.FreeRoam, Track.MinPassSpeed);
         crash = null;
         look = Vector2.Zero;
         scrapePause = 0f;
@@ -248,11 +241,14 @@ sealed class Game
         cannon.Reset();
         particles.Clear();
         hud.ClearSigns();
+        hud.Bend.Clear();
         speeches.Clear();
         traffic.Sight = sight = 1f;
         mirrorShown = 0f;
-        traffic.Reset(Track, new Obstacle(bike), Density);
+        if (Flying) TakeOff();
+        else traffic.Reset(Track, new Obstacle(bike), Density);
         tailgater.Reset();
+        ride.Reset();
         chase.Reset(bike, traffic);
         lightOn = settings.Night;
         audio?.Start();
@@ -266,7 +262,7 @@ sealed class Game
     {
         lightOn = !lightOn;
         audio?.Click(lightOn);
-        if (!lightOn || Mode != Mode.Riding) return;
+        if (!lightOn || Flying) return;
         traffic.Flash(new Obstacle(bike), flashed);
         foreach (Vehicle v in flashed)
             if (v.S - bike.S < 120 && rng.NextSingle() < 0.6f) Say(v, MakeRoomShouts[rng.Next(MakeRoomShouts.Length)]);
@@ -295,7 +291,7 @@ sealed class Game
         hud.Update(dt);
         foreach (Speech s in speeches) s.Age += dt;
         speeches.RemoveAll(s => s.Age > SpeechLife);
-        if (controls.Light && Mode != Mode.Crashed) SwitchLight();
+        if (controls.Light && Mode == Mode.Riding) SwitchLight();
         if (controls.View && Mode == Mode.Riding) SwitchView();
         switch (Mode)
         {
@@ -309,54 +305,31 @@ sealed class Game
     public void UpdateAudio()
     {
         if (audio == null) return;
-        // In the settings the engine keeps idling, so changes to its volume can be heard.
-        float volume = Paused ? (menu.ShowsSettings ? 0.35f : 0f) : Mode switch { Mode.Riding => 1f, Mode.Title => 0.35f, _ => 0f };
+        // The menus are quiet. Only in the settings the engine idles, so changes to its volume can be heard.
+        float volume = Paused || Mode == Mode.Title ? (menu.ShowsSettings ? 0.35f : 0f) : Mode == Mode.Riding ? 1f : 0f;
         audio.Apply(settings);
-        audio.SetRide(bike.Rpm, bike.Throttle, MathF.Min(bike.Speed / FastSpeed, 1.2f), volume, bike.Type.Tone);
+        audio.SetRide(bike.Rpm, bike.Throttle, MathF.Min(bike.Speed / bike.Type.FastSpeed, 1.2f), volume, bike.Type.Tone);
+        audio.SetSqueal(Mode == Mode.Riding && !Paused ? bike.Squeal : 0f);
         audio.Update();
     }
 
     void UpdateTitle(in Controls controls, float dt)
     {
-        if (traffic.Track != Track) ShowRoad();
-        if (settings.Night != shownNight) lightOn = shownNight = settings.Night;
-        if (traffic.Density != Density) traffic.Reset(Track, new Obstacle(bike), Density);
-
-        // The bike follows the traffic on its own behind the title.
-        float gap = float.MaxValue, target = 27f;
-        foreach (Vehicle v in traffic.Vehicles)
-        {
-            float g = (float)(v.S - bike.S) - v.HalfLength;
-            if (v.Direction > 0 && g > 0f && g < gap && MathF.Abs(v.X - bike.X) < 2.2f) (gap, target) = (g, g < 22f ? v.Speed - 2f : 27f);
-        }
-        bike.Type = menu.ShownBike;
-        bike.Speed = Util.Damp(bike.Speed, target, 1.5f, dt);
-        // In the shop the camera needs some room between the bike and the guard rail. Nobody may leave their side of the road.
-        float place = Track.LaneX(Track.TitleLane), room = bike.Type.IsBike ? Track.RailX - 4.1f : MathF.Max(Track.RailX - 4.4f, bike.HalfWidth + 0.15f);
-        bike.X = Util.Damp(bike.X, Showroom ? MathF.Min(place, room) : place, 2.5f, dt);
-        bool clothes = menu.ShowsRider || (menu.ShowsShop && menu.Section != ShopSection.Vehicles);
-        TitleView view = menu.ShowsRider ? TitleView.Rider : !menu.ShowsShop ? (bike.Type.IsBike ? TitleView.Road : TitleView.WideRoad)
-            : menu.Section switch
-            {
-                ShopSection.Suits => TitleView.Suit,
-                ShopSection.Helmets => TitleView.Helmet,
-                _ => bike.Type.IsBike ? TitleView.Shop : TitleView.WideShop,
-            };
-        titleView = titleView.Glide(view, dt);
-        onRoof = bike.Type.IsBike ? 0f : Util.Damp(onRoof, clothes ? 1f : 0f, 4f, dt);
-        double before = bike.S;
-        bike.Update(0f, 0.35f, 0f, dt);
-        particles.Update(dt);
-        traffic.Update(new Obstacle(bike), 0f, dt);
-        world.Update(Track, bike.S, (float)(bike.S - before), dt);
+        showroom.Update(menu.Turned, dt);
+        bike.Type = garage.Bike;
         if (!controls.Start) return;
-        if (menu.ChoosingRoad) StartRun();
-        else if (menu.ChoosingMode) menu.ChooseRoad();
-        else menu.ChooseMode();
+        if (menu.ChoosingRide) StartRun();
+        else menu.ChooseRide();
     }
 
     void UpdateRide(in Controls controls, float dt)
     {
+        if (Flying)
+        {
+            UpdateFlight(controls, dt);
+            return;
+        }
+
         Vector2 mouse = controls.Look * (0.0024f * settings.MouseSensitivity);
         if (!Outside) UpdateLook(mouse, dt);
         float difficulty = 1f - MathF.Exp(-(float)score.Distance / 5000f);
@@ -375,13 +348,14 @@ sealed class Game
         for (int i = 0; i < steps && Mode == Mode.Riding; i++)
         {
             double s = bike.S;
-            bike.Update(controls.Steer, controls.Throttle, controls.Brake, step, controls.Wheelie);
+            bike.Update(controls.Steer, controls.Throttle, controls.Brake, step, controls.Wheelie, Track.Curvature(bike.S));
             score.Ride(bike.S - s, bike.Speed, step, bike.Wheelie);
             traffic.Update(new Obstacle(bike), difficulty, step);
             // She is only after those who are after points.
             if (score.Counts) tailgater.Update(bike, step);
             HandleContacts(step);
         }
+        ride.Update(bike, Track, dt);
         if (Outside) chase.Update(bike, traffic, mouse, dt);
         // The camera hangs over her roof when she tailgates, so without a mirror nobody would see her coming.
         bool chased = Outside && tailgater.Car is Vehicle granny && granny.Chase != ChaseState.Leave && granny.S < bike.S;
@@ -391,6 +365,9 @@ sealed class Game
         if (bike.Manual && bike.Gear != gear) audio?.Shift(bike.Gear > gear);
         if (Dirt > 0f && bike.Speed > 6f && rng.NextSingle() < dt * 45f)
             particles.Dust(bike.S - bike.HalfLength + 0.2, bike.X + MathF.Sign(bike.X) * bike.Type.WheelX, bike.Speed);
+        if (bike.Bend.Slide > 0.1f && bike.Speed > 6f && rng.NextSingle() < dt * 40f * bike.Bend.Slide)
+            particles.Smoke(bike.S - bike.HalfLength + 0.3, bike.X + (rng.Next(2) * 2 - 1) * bike.Type.WheelX, bike.Speed * 0.3f, 0.17f);
+        hud.Bend.Update(BendAhead.Find(bike, Track), dt);
         world.Update(Track, bike.S, (float)(bike.S - before), dt);
         particles.Update(dt);
     }
@@ -467,7 +444,7 @@ sealed class Game
     {
         if (scrapePause > 0f)
         {
-            if (bike.SideSpeed * direction < 0f) bike.SideSpeed = 0f;
+            bike.Rub(direction);
             return;
         }
         scrapePause = 0.4f;
@@ -486,17 +463,20 @@ sealed class Game
 
     void HandleOvertakes()
     {
-        traffic.CollectOvertakes(bike, overtakes);
+        if (Flying) AirTraffic.CollectOvertakes(bike, overtakes);
+        else traffic.CollectOvertakes(bike, overtakes);
+        // For the jet, close is a bit further away, and speed is worth less.
+        float closeness = bike.Type.Closeness, worth = bike.Speed * bike.Type.Worth;
         foreach (var (vehicle, clearance) in overtakes)
         {
             float side = vehicle.X > bike.X ? 1f : -1f;
-            float distance = MathF.Abs(vehicle.X - bike.X);
+            float distance = MathF.Max(MathF.Abs(vehicle.X - bike.X), MathF.Abs(vehicle.Y - bike.Y)) / closeness;
             bool oncoming = vehicle.Direction < 0;
             // Squeezing past somebody who has just made room is no feat.
-            PassGrade grade = bike.Speed - vehicle.Speed > 3f && !vehicle.MadeRoom ? Score.Grade(clearance, bike.Speed) : PassGrade.None;
+            PassGrade grade = bike.Speed - vehicle.Speed > 3f && !vehicle.MadeRoom ? score.Grade(clearance / closeness, bike.Speed) : PassGrade.None;
             if (grade == PassGrade.None)
             {
-                if (distance < 6f) audio?.Pass(side * 0.7f, oncoming ? 0.55f : 0.3f * bike.Speed / FastSpeed);
+                if (distance < 6f) audio?.Pass(side * 0.7f, oncoming ? 0.55f : 0.3f * bike.Speed / bike.Type.FastSpeed);
                 continue;
             }
 
@@ -508,7 +488,7 @@ sealed class Game
                 continue;
             }
 
-            int points = score.NearMiss(grade, bike.Speed, oncoming, bike.Wheelie);
+            int points = score.NearMiss(grade, worth, oncoming, bike.Wheelie);
             var (text, style) = grade switch
             {
                 PassGrade.Insane => ("INSANE", SignStyle.Strong),
@@ -517,7 +497,7 @@ sealed class Game
             };
             if (modeTime - lastPassTime < 0.4f && side != lastPassSide)
             {
-                points += score.NearMiss(PassGrade.Insane, bike.Speed, wheelie: bike.Wheelie);
+                points += score.NearMiss(PassGrade.Insane, worth, wheelie: bike.Wheelie);
                 (text, style) = ("SANDWICH", SignStyle.Strong);
             }
             (lastPassTime, lastPassSide) = (modeTime, side);
@@ -571,13 +551,14 @@ sealed class Game
         other.AngryTime = 6f;
         speeches.Clear();
         if (granny) Say(other, "BINGO!");
-        particles.Burst(bike.S + 0.8, bike.X, other.Speed);
+        if (Flying) particles.Explosion(bike.S + 2, bike.X, bike.Y, 60f, 4f);
+        else particles.Burst(bike.S + 0.8, bike.X, other.Speed);
         audio?.Crash();
         audio?.Whistle();
         hud.ClearSigns();
         menu.Open();
         newRecord = EndRide();
-        string[] quips = other.Direction < 0 ? HeadOnQuips : Quips;
+        string[] quips = Flying ? AirQuips : other.Direction < 0 ? HeadOnQuips : Quips;
         quip = other.Type.Quip ?? quips[rng.Next(quips.Length)];
         Mode = Mode.Crashed;
         modeTime = 0f;
@@ -589,7 +570,8 @@ sealed class Game
         float slow = dt * Util.Lerp(0.3f, 1f, Util.SmoothStep((modeTime - 1.5f) / 1.4f));
         int steps = Math.Max(1, (int)MathF.Ceiling(slow * 120f - 0.01f));
         double before = crash!.RiderS;
-        for (int i = 0; i < steps; i++)
+        if (Flying) UpdateBailOut(slow, steps);
+        else for (int i = 0; i < steps; i++)
         {
             crash.Update(slow / steps);
             traffic.Update(new Obstacle(crash.RiderS, crash.RiderPosition.X, crash.RiderSpeed), 0f, slow / steps);
@@ -603,11 +585,11 @@ sealed class Game
     }
 
     /// <summary>In a wheelie the bike stands up around its rear axle, so the rear wheel stays exactly on the road.</summary>
-    Matrix4x4 BikeTransform() =>
+    Matrix4x4 BikeTransform() => Flying ? flight.Place(bike) :
         Matrix4x4.CreateRotationX(bike.LiftAngle, bike.Type.RearAxle)
         * Matrix4x4.CreateRotationX(bike.Pitch * (1f - bike.Lift))
         * Matrix4x4.CreateRotationZ(-bike.Roll + bike.WobbleAngle)
-        * Matrix4x4.CreateRotationY(-bike.Heading * 0.7f)
+        * Matrix4x4.CreateRotationY(-bike.Nose)
         * Matrix4x4.CreateTranslation(bike.X, 0, 0);
 
     /// <summary>Where the rider's eyes are. In a wheelie the rider stretches to look over the handlebar.</summary>
@@ -619,18 +601,23 @@ sealed class Game
         if (Mode != Mode.Riding) return;
         // The camera leans with the bike, just like the mirrors do. In a wheelie they look down a little.
         Vector3 up = Vector3.Transform(Vector3.UnitY, Matrix4x4.CreateRotationZ(-bike.Roll));
-        var position = new Vector3(bike.X, MathF.Max(1.5f, bike.Type.Height), bike.HalfLength - 0.1f);
-        Camera3D camera = Camera(position, position + new Vector3(0, -0.035f - 0.2f * bike.LiftAngle, 1f), up, 26f);
+        var position = new Vector3(bike.X, bike.Y + MathF.Max(1.5f, bike.Type.Height), bike.HalfLength - 0.1f);
+        renderer.Follow(Track, bike.S);
+        // In a hairpin they show where the road comes from, not the slope beside it.
+        Camera3D camera = renderer.Path.Place(Camera(position, position + new Vector3(0, -0.035f - 0.2f * bike.LiftAngle, 1f), up, 26f), 9f);
 
         Raylib.BeginTextureMode(rearView);
         Raylib.ClearBackground(Lighting.Horizon);
-        renderer.Begin(camera, Track.Bend(bike.S), Lighting, headlight: null);
-        world.Draw(renderer, Track, Lighting, bike.S, position, 1f, lampZ: null);
+        float far = Flying ? MirrorSightFromAbove : 1f;
+        renderer.Begin(camera, Track, bike.S, Lighting, headlight: null, far);
+        world.Draw(renderer, Track, Lighting, bike.S, position, 1f, lampZ: null, far);
+        if (Flying) AirTraffic.Draw(renderer, bike.S, settings.Night, position, 1f);
         traffic.Draw(renderer, bike.S, settings.Night);
         cannon.Draw(renderer, bike.S, position);
         particles.Draw(renderer, bike.S);
         renderer.BeginGlow();
-        traffic.DrawLights(renderer, bike.S, settings.Night, 1f);
+        if (Flying) AirTraffic.DrawLights(renderer, bike.S, settings.Night);
+        traffic.DrawLights(renderer, bike.S, settings.Night);
         renderer.EndGlow();
         renderer.End();
         Raylib.EndTextureMode();
@@ -639,51 +626,75 @@ sealed class Game
     /// <summary>Draws the whole picture. Menus also react to the player's input while they are being drawn.</summary>
     public void Draw(int width, int height, in MenuInput input = default)
     {
+        if (Mode == Mode.Title)
+        {
+            DrawTitle(width, height, input);
+            return;
+        }
         Raylib.ClearBackground(Lighting.Horizon);
         double origin = Mode == Mode.Crashed ? crash!.RiderS : bike.S;
-        Camera3D camera = Mode switch
-        {
-            Mode.Riding => Outside ? chase.View(bike, time) : RiderCamera(),
-            Mode.Crashed => CrashCamera(),
-            _ => TitleCamera(),
-        };
+        Camera3D camera = Mode == Mode.Crashed ? Flying ? BailOutCamera() : CrashCamera() : Outside ? chase.View(bike, time) : Flying ? PilotCamera() : RiderCamera();
+        // Remembered as if the road was straight. From here on the camera is where the road really goes.
         cameraPosition = camera.Position;
+        renderer.Follow(Track, origin);
+        if (Outside) camera = renderer.Path.Place(camera, chase.Reach);
+        else if (Mode != Mode.Riding) camera = renderer.Path.Place(camera, 4f);
 
         // Two lamps make one beam from the middle.
         Matrix4x4 bikePlace = Mode == Mode.Crashed ? WreckTransform(origin) : BikeTransform();
         Headlight lamp = Headlight.Of(bikePlace, bike.Type.Lamp with { X = 0f });
         // In a wheelie the beam rises less than the bike, otherwise the road would be black at night.
         if (Mode == Mode.Riding) lamp = lamp with { Forward = Vector3.Transform(lamp.Forward, Matrix4x4.CreateFromAxisAngle(lamp.Right, -0.8f * bike.LiftAngle)) };
-        bool filming = (Mode == Mode.Crashed || Showroom) && settings.Night;
-        renderer.Begin(camera, Track.Bend(origin), Lighting, filming ? Headlight.Of(camera) : lightOn ? lamp : null, sight);
+        // It also looks a little into the bend, otherwise it would only show the trees on the outside.
+        var aim = Matrix4x4.CreateRotationY(-0.7f * ride.Gaze);
+        if (Mode == Mode.Riding) lamp = lamp with { Forward = Vector3.Transform(lamp.Forward, aim), Right = Vector3.Transform(lamp.Right, aim) };
+        bool filming = Mode == Mode.Crashed && settings.Night;
+        renderer.Begin(camera, Track, origin, Lighting, filming ? Headlight.Of(camera) : lightOn ? lamp : null, sight);
         Vector3 view = Vector3.Normalize(camera.Target - camera.Position);
-        world.Draw(renderer, Track, Lighting, origin, cameraPosition, view.Z, lightOn && settings.Night ? Outside ? lamp.Position.Z : cameraPosition.Z : null, sight);
+        world.Draw(renderer, Track, Lighting, origin, camera.Position, view.Z, lightOn && settings.Night ? Outside ? lamp.Position.Z : cameraPosition.Z : null, sight);
         traffic.Draw(renderer, origin, settings.Night);
+        if (Flying) AirTraffic.Draw(renderer, origin, settings.Night, cameraPosition, view.Z);
         DrawBike(origin);
-        cannon.Draw(renderer, origin, cameraPosition);
+        renderer.EndRigid();
+        crash?.DrawChute(renderer, origin);
+        cannon.Draw(renderer, origin, camera.Position);
         particles.Draw(renderer, origin);
         renderer.BeginGlow();
-        traffic.DrawLights(renderer, origin, settings.Night, view.Z);
+        traffic.DrawLights(renderer, origin, settings.Night);
         cannon.DrawLights(renderer, origin);
         float glare = Vector3.Dot(Vector3.Normalize(cameraPosition - lamp.Position), lamp.Forward);
         if (lightOn && (Mode != Mode.Riding || Outside) && glare > 0f)
             foreach (int side in bike.Type.Lamp.X == 0f ? (int[])[1] : Util.Sides)
                 renderer.Halo(Vector3.Transform(MeshBuilder.Mirror(bike.Type.Lamp, side), bikePlace), 1.1f * glare, new(255, 240, 200, 255));
+        if (Flying) DrawFlightLights(origin);
         renderer.EndGlow();
         renderer.End();
 
         ui.Begin(width, height);
-        if (Mode == Mode.Title || Paused)
+        if (Paused)
         {
-            Execute(menu.Draw(Paused ? score : null, score.Counts || !Paused ? HighScore.Value : 0, input));
+            Execute(menu.Draw(score, input));
             return;
         }
         if (Outside && mirrorShown > 0f) hud.DrawMirror(rearView.Texture, mirrorShown);
+        if (Flying && Mode == Mode.Riding) MarkAircraft(camera, view, origin, width, height);
         foreach (Speech s in speeches) DrawSpeech(s, camera, view, origin, width, height);
         long best = score.Counts ? HighScore.Value : 0;
-        if (Mode == Mode.Riding) hud.DrawRide(score, best, bike, lightOn, cannon.Loaded, Math.Clamp(6f - modeTime, 0f, 1f));
+        if (Mode == Mode.Riding && Flying) hud.DrawFlight(score, best, bike, lightOn, Math.Clamp(8f - modeTime, 0f, 1f));
+        else if (Mode == Mode.Riding) hud.DrawRide(score, best, bike, lightOn, cannon.Loaded, Math.Clamp(6f - modeTime, 0f, 1f));
         else if (modeTime > ResultsDelay)
-            Execute(menu.Results(score, best, newRecord, quip, (modeTime - ResultsDelay) / 0.35f, input));
+            Execute(menu.Results(score, newRecord, quip, (modeTime - ResultsDelay) / 0.35f, input));
+    }
+
+    /// <summary>The title has no road any more: only the menu, and the showroom where the menu leaves room for it.</summary>
+    void DrawTitle(int width, int height, in MenuInput input)
+    {
+        Raylib.ClearBackground(Ui.Black);
+        ui.Begin(width, height);
+        BikeType type = menu.ShownBike;
+        showroom.Draw(renderer, ui, menu.Exhibit, menu.Room, type, bikeModels[(int)type.Kind], riderModel,
+            new Outfit(garage.Look, menu.ShownSuit.Kind, menu.ShownHelmet.Kind));
+        Execute(menu.Draw(ride: null, input));
     }
 
     Matrix4x4 WreckTransform(double origin) => crash!.WreckTransform * Matrix4x4.CreateTranslation(0, 0, crash.OffsetTo(origin));
@@ -691,7 +702,7 @@ sealed class Game
     void DrawSpeech(Speech s, Camera3D camera, Vector3 view, double origin, int width, int height)
     {
         Vehicle v = s.Speaker;
-        var head = new Vector3(v.X, v.Type.Height + 0.15f, -(float)(v.S - origin));
+        Vector3 head = renderer.Path.Place(new(v.X, v.Y + v.Type.Height + 0.15f, -(float)(v.S - origin)));
         // Seen from high up, the bubble of a driver at the lower edge would hang in the middle of the player's own vehicle.
         bool inMirror = Outside && v == tailgater.Car && mirrorShown > 0f && view.Z < 0f;
         if (!inMirror && Vector3.Dot(head - camera.Position, view) > 1f)
@@ -737,7 +748,9 @@ sealed class Game
         if (Mode == Mode.Crashed)
         {
             Matrix4x4 shift = Matrix4x4.CreateTranslation(0, 0, crash!.OffsetTo(origin));
-            BikeModel.Draw(renderer, WreckTransform(origin), new BikeState(0.3f, 0f, 0f, 0, lightOn));
+            renderer.BeginRigid(renderer.Path.Stand(WreckTransform(origin).Translation));
+            BikeModel.Draw(renderer, WreckTransform(origin), new BikeState(0.3f, 0f, 0f, 0, lightOn, Flying: Flying));
+            renderer.EndRigid();
             for (int i = 0; i < joints.Length; i++) joints[i] = Vector3.Transform(crash.Joints[i], shift);
             riderModel.Draw(renderer, joints, Outfit);
             // The rider has just left the car through the window.
@@ -745,31 +758,34 @@ sealed class Game
             return;
         }
 
+        // Here the picture and the road are the same.
+        renderer.BeginRigid(Matrix4x4.Identity);
+
         Matrix4x4 transform = BikeTransform();
-        var state = new BikeState(bike.Steer * 0.12f + bike.WobbleAngle * 1.5f, bike.Speed, bike.Rpm, bike.Gear, lightOn, cannon.Recoil);
+        var state = new BikeState(bike.Bars, bike.Speed, bike.Rpm, bike.Gear, lightOn, cannon.Recoil, Flying,
+            Flying ? MathF.Max(0f, bike.Throttle * (0.75f + 0.25f * bike.Speed / bike.Type.TopSpeed) * (1f + 0.07f * MathF.Sin(time * 71f)) - 0.02f) : 0f, bike.Lean);
         // Seen from above, a bike on its rear wheel is shorter.
         Matrix4x4 shorter = Matrix4x4.CreateScale(1f, 1f, MathF.Cos(bike.LiftAngle), bike.Type.RearAxle with { Y = 0f });
-        renderer.Draw(shadows[(int)bike.Type.Kind], shorter * Matrix4x4.CreateRotationY(-bike.Heading * 0.7f) * Matrix4x4.CreateTranslation(bike.X, 0, 0));
-        BikeModel.Draw(renderer, transform, state, Mode == Mode.Riding ? rearView.Texture : null);
-        bool inside = Mode == Mode.Riding && !Outside;
-        if (inside) riderModel.DrawArms(renderer, BikeModel.Arms(transform, state.Steer), Outfit);
+        renderer.Draw(shadows[(int)bike.Type.Kind], shorter * Matrix4x4.CreateRotationY(-bike.Nose) * Matrix4x4.CreateTranslation(bike.X, 0, 0));
+        BikeModel.Draw(renderer, transform, state, rearView.Texture);
+        if (!Outside) riderModel.DrawArms(renderer, BikeModel.Arms(transform, state.Steer), Outfit);
         else
         {
-            Rider.Pose(bike.Type, transform, joints, Outside ? 0f : Util.SmoothStep(onRoof));
+            Rider.Pose(bike.Type, transform, joints);
             // The hands stay on the handlebar when it turns.
-            if (Outside)
-                foreach (int hand in (int[])[Rider.HandL, Rider.HandR])
-                    joints[hand] = Vector3.Transform(BikeModel.Turned(bike.Type.Pose[hand], state.Steer), transform);
+            foreach (int hand in (int[])[Rider.HandL, Rider.HandR])
+                joints[hand] = Vector3.Transform(BikeModel.Turned(bike.Type.Pose[hand], state.Steer), transform);
             riderModel.Draw(renderer, joints, Outfit);
         }
         // Clean windows cannot be seen from inside.
-        if (!inside || bike.Type.IsBike) BikeModel.DrawGlass(renderer, transform);
+        if (Outside || bike.Type.IsBike) BikeModel.DrawGlass(renderer, transform);
     }
 
     static Mesh BuildShadow(BikeType type)
     {
         var b = new MeshBuilder();
         const float y = 0.045f;
+        if (type.Flies) return FighterJet.BuildShadow();
         var (x, z) = type.IsBike ? (0.26f, 1.05f) : (type.HalfWidth + 0.04f, type.HalfLength + 0.05f);
         b.Quad(new(-x, y, z), new(x, y, z), new(x, y, -z), new(-x, y, -z), Palette.Shadow);
         return b.Build();
@@ -783,9 +799,10 @@ sealed class Game
         float shake = 0.0015f + 0.006f * usual * usual + 0.005f * beyond + 0.02f * bike.Wobble;
         eye += new Vector3(MathF.Sin(time * 47f), MathF.Sin(time * 61f + 1f), 0) * shake;
 
-        float roll = -bike.Roll * 0.62f + bike.WobbleAngle * 0.7f;
+        // In a car the horizon tilts only a little, and not together with the body.
+        float roll = (bike.Type.IsBike ? -0.42f : -0.07f) * ride.Tilt + bike.WobbleAngle * 0.7f;
         Matrix4x4 rotation = Matrix4x4.CreateRotationX(-0.07f - look.Y + bike.Pitch * 0.6f + bike.LiftAngle * 0.2f)
-            * Matrix4x4.CreateRotationY(-look.X - bike.Heading * 0.35f)
+            * Matrix4x4.CreateRotationY(-look.X - bike.Nose * 0.5f - ride.Gaze * 0.8f)
             * Matrix4x4.CreateRotationZ(roll);
         return Camera(eye, eye + Vector3.Transform(-Vector3.UnitZ, rotation), Vector3.Transform(Vector3.UnitY, rotation),
             64f + bike.Type.ViewGrowth * (20f * MathF.Pow(usual, 1.6f) + 13f * beyond));
@@ -818,48 +835,6 @@ sealed class Game
         Vector3 left = Vector3.Normalize(Vector3.Cross(position - target, Vector3.UnitY));
         crashShift = left * (1.7f * Util.SmoothStep((modeTime - 1.1f) / 0.9f));
         return Camera(position + crashShift, target + crashShift, Vector3.UnitY, Util.Lerp(crashFov, 52f, blend));
-    }
-
-    /// <summary>Films from the hard shoulder, so no car can drive through the camera.</summary>
-    Camera3D TitleCamera()
-    {
-        TitleView view = titleView;
-        float angle = view.Angle + MathF.Sin(time * 0.25f) * view.Swing;
-        var target = new Vector3(bike.X, view.TargetHeight, -0.2f);
-        var offset = new Vector3(MathF.Sin(angle) * view.Distance, view.Above, MathF.Cos(angle) * view.Distance);
-        if (!bike.Type.IsBike)
-        {
-            // Up to the rider on the roof, and never into the bushes behind the guard rail.
-            Vector3 up = bike.Type.RoofPose![Rider.Neck] - BikeType.Of(BikeKind.Cc600).Pose[Rider.Neck];
-            target += up * Util.SmoothStep(onRoof);
-            offset.X = MathF.Min(offset.X, Track.RailX + 0.6f - bike.X);
-        }
-        Vector3 left = Vector3.Normalize(Vector3.Cross(offset, Vector3.UnitY)) * view.Shift;
-        return Camera(target + offset + left, target + left, Vector3.UnitY, 50f);
-    }
-
-    /// <param name="Angle">0 is behind the bike, a quarter turn is right next to it.</param>
-    /// <param name="Swing">How far the camera moves to and fro around that angle.</param>
-    /// <param name="Above">How much higher than its target the camera is.</param>
-    /// <param name="Shift">Moves the picture to the right, where the menu does not cover it.</param>
-    readonly record struct TitleView(float Angle, float Swing, float Distance, float Above, float TargetHeight, float Shift)
-    {
-        public static readonly TitleView Road = new(0.5f, 0.35f, 4.4f, 0.7f, 1.2f, 1.15f);
-        public static readonly TitleView Shop = new(1.6f, 0.85f, 3.5f, 0.35f, 0.72f, 0.95f);
-        /// <summary>The same for the car and the tank, which need more room. The shop shows them from the front.</summary>
-        public static readonly TitleView WideRoad = new(0.44f, 0.2f, 8.2f, 1.2f, 1.35f, 2.05f);
-        public static readonly TitleView WideShop = new(2.45f, 0.3f, 6.4f, 0.95f, 0.95f, 1.65f);
-        public static readonly TitleView Rider = new(1.9f, 0.6f, 2.75f, 0.3f, 1.08f, 0.8f);
-        /// <summary>From the back, where the hump is, round to the front.</summary>
-        public static readonly TitleView Suit = new(1.35f, 1.0f, 2.7f, 0.35f, 1.02f, 0.78f);
-        public static readonly TitleView Helmet = new(1.8f, 1.05f, 1.55f, 0.24f, 1.4f, 0.46f);
-
-        public TitleView Glide(TitleView to, float dt)
-        {
-            const float rate = 3.5f;
-            return new(Util.Damp(Angle, to.Angle, rate, dt), Util.Damp(Swing, to.Swing, rate, dt), Util.Damp(Distance, to.Distance, rate, dt),
-                Util.Damp(Above, to.Above, rate, dt), Util.Damp(TargetHeight, to.TargetHeight, rate, dt), Util.Damp(Shift, to.Shift, rate, dt));
-        }
     }
 
     static Camera3D Camera(Vector3 position, Vector3 target, Vector3 up, float fov) =>

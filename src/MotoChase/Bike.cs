@@ -1,8 +1,9 @@
 namespace MotoChase;
 
 /// <summary>
-/// Riding physics. Deliberately arcade-like: the lean angle sets how fast the bike moves sideways. The car and the tank
-/// follow the same rules, only that their lean is what the steering wheel does.
+/// Riding physics. Deliberately arcade-like: the lean angle sets how fast the bike moves sideways, and as soon as the keys
+/// are released it goes along the road again. In bends the road does not wait for that, see <see cref="Cornering"/>. The
+/// car and the tank follow the same rules, only that their lean is what the steering wheel does.
 /// </summary>
 sealed class Bike
 {
@@ -15,13 +16,17 @@ sealed class Bike
     const float WheelieStart = 14f, WheelieEnd = 11f;
     /// <summary>Seconds it takes to pull the front wheel up and to put it down again.</summary>
     const float WheelieRise = 0.4f, WheelieFall = 0.5f;
+    /// <summary>The steepest angle to the road that steering alone leads to, in radians. Only matters at low speed.</summary>
+    const float MaxAngle = 0.42f;
 
     public BikeType Type = BikeType.All[0];
     /// <summary>Distance ridden in metres.</summary>
     public double S;
     /// <summary>Position across the road, 0 is the middle, positive to the right.</summary>
     public float X;
-    public float Speed, SideSpeed, Lean;
+    public float Speed, Lean;
+    /// <summary>Only for the jet: how high its middle is above the road, and how fast it climbs. See <see cref="Flight"/>.</summary>
+    public float Y, ClimbSpeed;
     public float Throttle, Brake, Steer;
     /// <summary>1 right after a scrape, fades to 0.</summary>
     public float Wobble;
@@ -32,6 +37,13 @@ sealed class Bike
     /// <summary>The player shifts gears with <see cref="Shift"/>.</summary>
     public bool Manual;
 
+    /// <summary>What the bend does to the vehicle.</summary>
+    public readonly Cornering Bend = new();
+
+    /// <summary>The part of the sideways speed that comes from steering.</summary>
+    float steered;
+    /// <summary>How loose the ground was in the last step, from 0 to 1.</summary>
+    float loose;
     float wobblePhase, limiterPhase, downshiftWait, rise;
     bool lifting;
 
@@ -40,11 +52,38 @@ sealed class Bike
 
     public float WobbleAngle => MathF.Sin(wobblePhase) * Wobble * 0.16f * Type.Stagger;
 
-    /// <summary>How far the body tilts to the right.</summary>
-    public float Roll => Lean * Type.Roll;
+    /// <summary>Speed across the road, positive to the right. Setting it also ends any drift.</summary>
+    public float SideSpeed
+    {
+        get => steered + Bend.Drift;
+        set => (steered, Bend.Drift) = (value, 0f);
+    }
 
-    /// <summary>Direction the bike points relative to the road.</summary>
+    /// <summary>How far the rider leans to the right, for changing lanes and to follow a bend. Has a soft limit.</summary>
+    public float Tilt
+    {
+        get
+        {
+            const float free = 0.5f, more = 0.42f;
+            float tilt = Lean + 0.85f * MathF.Atan(Bend.Force / 9.8f), size = MathF.Abs(tilt);
+            return size < free ? tilt : MathF.CopySign(free + more * MathF.Tanh((size - free) / more), tilt);
+        }
+    }
+
+    /// <summary>How far the body tilts to the right.</summary>
+    public float Roll => Tilt * Type.Roll;
+
+    /// <summary>Direction in which the bike moves relative to the road.</summary>
     public float Heading => MathF.Atan2(SideSpeed, MathF.Max(Speed, 6f));
+
+    /// <summary>How loudly the tyres complain, from 0 to 1: quietly just before the limit, loudly beyond it.</summary>
+    public float Squeal => loose > 0f ? 0f : MathF.Max(Bend.Slide, 0.4f * Util.SmoothStep((Bend.Load * Bend.Follow - 0.8f) / 0.2f));
+
+    /// <summary>How far the handlebar is turned, in radians.</summary>
+    public float Bars => Steer * 0.12f + Math.Clamp(1.6f * Bend.Force / MathF.Max(Speed * Speed, 9f), -0.14f, 0.14f) + WobbleAngle * 1.5f;
+
+    /// <summary>Where the front points. In a bend it goes ahead, and even more when the tyres slide.</summary>
+    public float Nose { get; private set; }
 
     /// <summary>How far the front wheel is up: 0 on the road, 1 all the way.</summary>
     public float Lift => Util.SmoothStep(rise);
@@ -83,7 +122,8 @@ sealed class Bike
     }
 
     /// <param name="wheelie">The rider pulls the front wheel up.</param>
-    public void Update(float steer, float throttle, float brake, float dt, bool wheelie = false)
+    /// <param name="curvature">How tight the bend below the wheels is, see <see cref="Track.Curvature"/>.</param>
+    public void Update(float steer, float throttle, float brake, float dt, bool wheelie = false, float curvature = 0f)
     {
         Throttle = Util.Damp(Throttle, throttle, 12f, dt);
         Brake = Util.Damp(Brake, brake, 14f, dt);
@@ -93,21 +133,29 @@ sealed class Bike
             ? Throttle * Type.PullAt(Speed) : Throttle * Type.Power * (1f - MathF.Pow(MathF.Min(Speed / topSpeed, 1f), 1.6f));
         if (Manual) acceleration = InGear(acceleration);
         acceleration -= (1f - Throttle) * (1.2f + Type.Drag * Speed * Speed);
-        acceleration -= Brake * Type.Brakes;
+        acceleration -= Brake * Type.Brakes + 7f * Bend.Slide;
         Speed = Math.Clamp(Speed + acceleration * dt, 0f, topSpeed);
 
         Steer = Util.Damp(Steer, steer, 9f, dt);
         // With only one wheel on the road the bike answers more slowly.
-        Lean = Util.Damp(Lean, steer * MaxLean, steer == 0f ? Type.Response + 1.5f : Type.Response - Lift, dt);
+        Lean = Util.Damp(Lean, steer * Bend.Room(steer) * MaxLean, steer == 0f ? Type.Response + 1.5f : Type.Response - Lift, dt);
         // Barely moves sideways when rolling slowly, slightly heavier at top speed.
         float agility = Type.Agility * Util.SmoothStep(Speed / 14f) * (1f - 0.25f * Speed / topSpeed) * (1f - 0.25f * Lift);
-        SideSpeed = Util.Damp(SideSpeed, Lean / MaxLean * agility, 8f, dt);
+        agility = MathF.Min(agility, MaxAngle * Speed);
+        steered = Util.Damp(steered, Lean / MaxLean * agility, 8f, dt);
+        // On the inside of a bend the way is shorter and the circle is smaller.
+        float shorter = 1f / MathF.Max(1f - curvature * X, 0.5f);
+        Bend.Update(steer, Speed, curvature * shorter, Type.GripAt(Speed) * (1f - 0.3f * Lift) * (1f - 0.35f * loose), dt);
+        loose = 0f;
 
+        Wobble = MathF.Max(Wobble, 0.22f * Bend.Slide);
         wobblePhase += 24f * dt;
         Wobble = MathF.Max(0f, Wobble - dt * 1.1f);
         X += (SideSpeed + MathF.Cos(wobblePhase) * Wobble * 1.4f * Type.Stagger) * dt;
-        S += Speed * dt;
+        S += MathF.Cos(Heading) * Speed * shorter * dt;
 
+        // Not even a guard rail turns the vehicle in an instant.
+        Nose = Util.Damp(Nose, Heading + Math.Clamp(Bend.Force * 0.008f, -0.12f, 0.12f) + MathF.CopySign(0.16f * Bend.Slide, Bend.Force), 22f, dt);
         Pitch = Util.Damp(Pitch, Math.Clamp(acceleration * 0.0035f, -0.055f, 0.03f), 7f, dt);
         lifting = Type.IsBike && wheelie && brake < 0.1f && Wobble < 0.3f && Speed > (lifting ? WheelieEnd : WheelieStart);
         rise = Math.Clamp(rise + (lifting ? dt / WheelieRise : -dt / WheelieFall), 0f, 1f);
@@ -148,6 +196,7 @@ sealed class Bike
     public void Gravel(float dt, float depth = 1f)
     {
         if (Type.GravelDrag <= 0f) return;
+        loose = depth;
         Speed = MathF.Max(0f, Speed - Type.GravelDrag * depth * Math.Clamp(Speed / 20f, 0f, 1f) * dt);
         Wobble = MathF.Max(Wobble, 0.16f * Math.Clamp(Speed / 25f, 0f, 1f));
     }
@@ -163,9 +212,20 @@ sealed class Bike
     /// <param name="direction">+1 pushes to the right, -1 to the left.</param>
     public void Scrape(float direction)
     {
-        Speed *= 0.86f;
+        // Just a touch costs little. Whoever does not get around a hairpin at all is stopped by the guard rail.
+        Speed *= MathF.Max(0.2f, 0.86f - 0.065f * Bend.Drift * Bend.Drift / MathF.Max(Speed, 1f));
         SideSpeed = direction * 3.2f;
         Lean = direction * 0.18f;
         Wobble = 1f;
+    }
+
+    /// <summary>Still touches what it has just brushed against.</summary>
+    /// <param name="direction">Away from it: +1 is to the right, -1 to the left.</param>
+    public void Rub(float direction)
+    {
+        if (SideSpeed * direction >= 0f) return;
+        // The harder a bend pushes the vehicle against the guard rail, the more that holds it back.
+        Speed = MathF.Max(0f, Speed - 0.5f * MathF.Max(0f, -direction * Bend.Drift));
+        SideSpeed = 0f;
     }
 }

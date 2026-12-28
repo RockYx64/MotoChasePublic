@@ -1,6 +1,6 @@
 # MotoChase
 
-MotoChase is a comical endless traffic game for Windows: weave through the traffic in first or third person, on a motorbike, in a car or in a tank, and pass the others as closely and as fast as you dare. The idea behind it is described in [CONCEPT.md](CONCEPT.md).
+MotoChase is a comical endless traffic game for Windows: weave through the traffic in first or third person, on a motorbike, in a car, in a tank or above it all in a fighter jet, and pass the others as closely and as fast as you dare. The idea behind it is described in [CONCEPT.md](CONCEPT.md).
 
 Before each ride you choose how, where and when:
 
@@ -8,9 +8,12 @@ Before each ride you choose how, where and when:
 - **Free roam:** no points, no high scores and no granny. You decide how much traffic there is: none at all, light, normal or heavy.
 - **Highway:** four lanes, everybody drives your way.
 - **Country road:** two lanes through the forest, one of them with oncoming traffic. Passing oncoming cars closely counts double.
-- **Day or night** on both roads. In the classic mode, each combination has its own high score.
+- **Mountain pass:** two lanes up a mountain that never ends, with hairpins, bridges, a tunnel and oncoming traffic that counts double here, too.
+- **Day or night** on all roads. In the classic mode, each combination has its own high score.
 
-The points you earn can be spent in the **shop**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Under **Rider** you can change the build and the colours of your rider for free.
+Bends have to be steered: if you only hold the gas, you run wide, first into the next lane and then into the guard rail. Tight bends also need the brakes. A sign on the screen warns you when you are too fast for the next one.
+
+The points you earn can be spent in the **garage**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), a sleepy fighter jet that flies above the road at up to Mach 2.7 and only meets balloons, planes and the odd flying pig, and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Under **Rider** you can change the build and the colours of your rider for free.
 
 ## Download
 
@@ -24,19 +27,19 @@ Windows may show "Windows protected your PC" because the game is new and not sig
 |---|---|
 | W / Up | Gas |
 | S / Down | Brake |
-| A, D / Left, Right | Lean or steer |
+| A, D / Left, Right | Lean or steer, also through every bend |
 | Left Ctrl (hold) | On a bike: wheelie. All points count double while the front wheel is up |
 | Left Ctrl or left mouse button | In the tank: fire |
-| E / Q | Shift up / down, if the gearbox is set to manual |
+| E / Q | Shift up / down, if the gearbox is set to manual. In the jet: climb / dive |
 | F | Headlight on or off. Whenever it comes on, the car in front makes room |
 | V | First or third person, at any time during a ride |
-| Mouse | Look around, in third person all the way around your vehicle (the view returns by itself) |
-| Space / R | Ride, ride again |
+| Mouse | Look around, in third person all the way around your vehicle (the view returns by itself). In the menu: drag to turn your vehicle |
+| Space / R | Choose a ride, start it, ride again |
 | Esc / P | Pause |
 | F11 | Fullscreen |
 | M | Mute |
 
-In the settings you can change every key except Esc, the mouse sensitivity and the volume of the engine and the effects, and switch to a manual gearbox. Developer mode at the very bottom makes everything in the shop free for testing; switching it off puts back what you really own. The menus work with the mouse or with the arrow keys and Enter.
+In the settings you can change every key except Esc, the mouse sensitivity and the volume of the engine and the effects, and switch to a manual gearbox. Developer mode at the very bottom makes everything in the garage free for testing; switching it off puts back what you really own. The menus work with the mouse or with the arrow keys and Enter.
 
 ## Build
 
@@ -50,7 +53,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), e
 
 The finished `MotoChase.exe` runs on its own, without .NET installed. High scores, settings, points and purchases (`garage.txt`) are stored in `%LOCALAPPDATA%\MotoChase`.
 
-Prices and performance of the bikes, the tank and the car are listed in [BikeType.cs](src/MotoChase/BikeType.cs), the prices of suits and helmets in [Clothes.cs](src/MotoChase/Clothes.cs).
+Prices and performance of the bikes, the tank, the car and the jet are listed in [BikeType.cs](src/MotoChase/BikeType.cs), the prices of suits and helmets in [Clothes.cs](src/MotoChase/Clothes.cs).
 
 ## Publish a new version
 

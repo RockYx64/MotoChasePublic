@@ -6,7 +6,7 @@ namespace MotoChase;
 /// The rider as a ragdoll and the tumbling bike, car or tank after a crash. Coordinates are relative to the place of
 /// the crash, with forward along -Z.
 /// </summary>
-sealed class CrashScene
+sealed partial class CrashScene
 {
     const float Step = 1f / 240f;
     const float Gravity = 13f;
@@ -63,7 +63,7 @@ sealed class CrashScene
         lieSide = rng.Next(2) == 0 ? -1f : 1f;
         type = bike.Type;
         pivot = type.IsBike ? 0.55f : type.Height * 0.45f;
-        restRoll = type.Class switch { BikeClass.Car => MathF.PI, BikeClass.Tank => 0f, _ => 1.42f };
+        restRoll = type.Class switch { BikeClass.Car => MathF.PI, BikeClass.Tank or BikeClass.Jet => 0f, _ => 1.42f };
 
         Rider.Pose(bike.Type, bikeTransform, joints);
         float forward = Math.Clamp(bike.Speed * 0.8f, 9f, 46f);
@@ -80,6 +80,11 @@ sealed class CrashScene
         wreckVelocity = new Vector3(bike.SideSpeed * 0.3f, 3.2f, -bike.Speed * 0.45f);
         wreckSpin = new Vector3(-5f, rng.Range(-3f, 3f), lieSide * -2f);
         if (type.IsBike) return;
+        if (type.Flies)
+        {
+            BailOut(bike, rng);
+            return;
+        }
 
         // Four wheels do not go head over heels: the car rolls over sideways, the tank only bucks and turns around.
         bool car = type.Class == BikeClass.Car;
@@ -95,11 +100,17 @@ sealed class CrashScene
 
     public void Update(float dt)
     {
+        WreckHits = false;
         leftover += dt;
         while (leftover >= Step)
         {
             leftover -= Step;
             thudPause -= Step;
+            if (type.Flies)
+            {
+                StepInTheAir();
+                continue;
+            }
             StepRider();
             StepWreck();
         }
@@ -107,13 +118,18 @@ sealed class CrashScene
         RiderSpeed = MathF.Max(0f, -v.Z);
     }
 
+    /// <summary>Whoever is thrown off or slides goes straight on, even where the road does not. Seen from the road that pulls to the outside.</summary>
+    float BendPull(Vector3 place, float speed) => type.Flies ? 0f : -traffic.Track.Curvature(start - place.Z) * speed * speed;
+
     void StepRider()
     {
+        Vector3 middle = joints[Rider.Pelvis];
+        float outwards = BendPull(middle, (middle.Z - previous[Rider.Pelvis].Z) / Step);
         for (int i = 0; i < joints.Length; i++)
         {
             Vector3 velocity = joints[i] - previous[i];
             previous[i] = joints[i];
-            joints[i] += velocity * 0.9998f + new Vector3(0, -Gravity * Step * Step, 0);
+            joints[i] += velocity * 0.9998f + new Vector3(outwards, -Gravity, 0) * (Step * Step);
         }
 
         for (int iteration = 0; iteration < 8; iteration++)
@@ -213,6 +229,7 @@ sealed class CrashScene
     void StepWreck()
     {
         wreckVelocity.Y -= Gravity * Step;
+        wreckVelocity.X += BendPull(wreck, wreckVelocity.Z) * Step;
         wreck += wreckVelocity * Step;
         wreckRotation = Quaternion.Normalize(Quaternion.CreateFromYawPitchRoll(0, 0, 0)
             * new Quaternion(wreckSpin * (Step / 2), 1f) * wreckRotation);
@@ -228,7 +245,7 @@ sealed class CrashScene
         }
 
         float rail = traffic.Track.RailX - (type.IsBike ? 0.5f : reachX);
-        if (MathF.Abs(wreck.X) > rail)
+        if (MathF.Abs(wreck.X) > rail && !type.Flies)
         {
             wreck.X = MathF.Sign(wreck.X) * rail;
             wreckVelocity.X *= -0.4f;

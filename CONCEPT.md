@@ -1,6 +1,6 @@
 # MotoChase – Game Concept
 
-You weave a motorcycle, and later also a tank or a car, through endless traffic in first or third person. The closer and faster you pass the others, the more points you get.
+You weave a motorcycle, and later also a tank, a car or a fighter jet, through endless traffic in first or third person. The closer and faster you pass the others, the more points you get.
 
 **Status:** all four steps of the build order are playable.
 
@@ -15,7 +15,7 @@ You weave a motorcycle, and later also a tank or a car, through endless traffic 
 
 ### View and controls
 
-- First-person view from the rider's position: over the handlebars of a bike, through the windscreen of the car, out of the hatch of the tank.
+- First-person view from the rider's position: over the handlebars of a bike, through the windscreen of the car, out of the hatch of the tank, out of the cockpit of the jet.
 - One key (V) switches to third person and back at any time during a ride. The camera then follows the vehicle from behind and above, and the mouse turns it all the way around the vehicle. When the mouse rests, it goes back behind the vehicle by itself. It stays between the guard rails and out of the other vehicles. While the granny is behind you, a mirror slides into the picture, because the camera looks over her. The game remembers the view.
 - The view changes nothing about the ride itself: same traffic, same points.
 - The keyboard controls steering, throttle and brake. The mouse looks around.
@@ -23,13 +23,17 @@ You weave a motorcycle, and later also a tank or a car, through endless traffic 
 
 ### Modes
 
-Before each ride the player chooses the mode, then the road and the time of day. The last choice is preselected.
+Before each ride the player chooses everything on one page: mode, road, time of day, vehicle and, in free roam, the traffic. The last choice is preselected.
 
 - **Classic:** the game as described here, with points, combo, high scores, traffic that gets denser and the furious granny.
-- **Free roam:** riding just for fun. There are no points, no combo and no high scores, nothing is paid out for the shop, and the granny stays at home. The screen shows the distance and the top speed instead. The player chooses the traffic: none (the default), light, normal (about as much as in the middle of a long classic ride) or heavy (more than at the end of one). It stays that way for the whole ride. Hard hits still end the ride, and the tank can still fire. All vehicles and clothes can be used.
+- **Free roam:** riding just for fun. There are no points, no combo and no high scores, nothing is paid out for the garage, and the granny stays at home. The screen shows the distance and the top speed instead. The player chooses the traffic: none (the default), light, normal (about as much as in the middle of a long classic ride) or heavy (more than at the end of one). It stays that way for the whole ride. Hard hits still end the ride, and the tank can still fire. All vehicles and clothes can be used.
 
 ### Riding
 
+- The road really turns, and the vehicle does not turn by itself: every bend has to be steered. If the player only holds the gas, the vehicle runs wide, into the next lane and then into the guard rail.
+- How fast a bend can be taken depends on its radius and on the vehicle. The long bends of the highway only need steering, the country road is tighter, and the hairpins of the mountain pass also need the brakes: about 60 km/h is the limit, 40 to 50 km/h is comfortable. Too fast means that the tyres squeal, smoke and slide outwards. On the rear wheel, a bike has less grip.
+- Red and white arrows stand at the bends. A sign on the screen shows the direction and a safe speed, but only when the player is too fast for the next bend.
+- The camera looks into the bend and leans with the vehicle, also in third person.
 - The bike leans freely from side to side and does not snap to lanes, so you can squeeze between two cars.
 - Speed is entirely up to the player. The game never forces a minimum speed.
 - The gearbox is automatic unless the player chooses manual in the settings. Then every gear has a limit, a gear that is too high pulls weakly, and good shifting is about as fast as the automatic.
@@ -42,13 +46,23 @@ Before each ride the player chooses the mode, then the road and the time of day.
 - The tank is slow and heavy, and its tracks do not mind gravel.
 - The tank fires with the key for the wheelie, or with the left mouse button. A shell flies straight ahead and blows up whatever it hits: cars, trucks, oncoming traffic, silly vehicles and the granny. The drivers are fine and come down on a parachute. Loading the next shell takes 1.6 seconds, which the screen shows next to the speed.
 
+### Jet
+
+- The jet flies above the chosen road, high enough that nothing down there can touch it: the sky is 320 m wide, and the jet can climb and dive between 45 and 235 m. At the edges the air gets rough and slows it down.
+- It takes off at 900 km/h. The gas leads through the sound barrier at 1,235 km/h, with a vapour cone and a bang, and on to Mach 2.7. The last part takes patience. It cannot stop: 450 km/h is the slowest.
+- Its traffic is in the air: hot air balloons, airliners, planes with banners and, now and then, something that should not be able to fly. Close passes count as they do on the road, and the first aircraft leave the pilot some time to get used to it. In free roam, the traffic setting is for the sky.
+- The way of the jet has wider bends than the road below. There is no granny up there, no gears and no grip to lose.
+- It carries suitcases instead of missiles and cannot shoot.
+- Speed and distance count only 15 % for the points, because the jet is so fast. A good flight still earns a bit more than a good ride with the best car.
+
 ### Roads
 
 The player chooses the road and the time of day before each ride. In the classic mode, each combination has its own high score.
 
 - **Highway:** four lanes, all going the player's way.
 - **Country road:** two lanes through a dense forest, one of them with oncoming traffic. Passing oncoming cars closely counts double. Drivers do not keep to the middle of their lane, so the centre line is not a safe place. Gravel along the edges slows bikes and cars down.
-- **Day or night** on both roads. At night, only the headlights show the way.
+- **Mountain pass:** two lanes up a mountain, with oncoming traffic that counts double, too. A lap is about six kilometres long and 484 m high: 20 tight bends, many of them hairpins of almost 180 degrees, two viaducts, a bridge that loops over its own road, an avalanche gallery and a tunnel. It starts between meadows and goes through forest and rock up to the snow, and then it begins again, higher up. Traffic is slow here, and the granny only comes for those who are slower than 34 km/h.
+- **Day or night** on all roads. At night, only the headlights show the way.
 
 ### Headlight
 
@@ -59,7 +73,7 @@ The player chooses the road and the time of day before each ride. In the classic
 ### Crashes
 
 - A light side scrape makes the bike wobble and costs speed.
-- A hard hit ends the run. The camera switches outside and shows the rider flying off as a ragdoll in slow motion. The car rolls onto its roof, the tank stays on its tracks and only throws out its driver.
+- A hard hit ends the run. The camera switches outside and shows the rider flying off as a ragdoll in slow motion. The car rolls onto its roof, the tank stays on its tracks and only throws out its driver. The pilot of the jet comes down on a parachute.
 - The next run can start immediately.
 
 ### Scoring
@@ -82,12 +96,16 @@ The player chooses the road and the time of day before each ride. In the classic
 
 ## Progression
 
-- More roads can follow, for example through desert, city or snow.
-- The points of every ride can be spent in the shop. They are paid out when the ride ends, no matter how it ends. Spending them does not change the high scores.
+- More roads can follow, for example through a desert or a city.
+- The points of every ride can be spent in the garage. They are paid out when the ride ends, no matter how it ends. Spending them does not change the high scores.
 
-### Shop
+### Menu
 
-The shop is a tab in the main menu. Whatever the player picks shows up on the road behind the menu right away, also before it is paid for.
+The menu fills the whole window: Home, Garage, Rider and Settings. There is no road behind it. The vehicle and its rider stand on a turntable in a showroom, and dragging with the mouse turns them. Everything works with the mouse alone and with the keyboard alone.
+
+### Garage
+
+The garage is a tab in the main menu, with vehicles, suits and helmets. Whatever the player picks shows up in the showroom right away, also before it is paid for.
 
 | Item | Price in points | What it is |
 |---|---|---|
@@ -95,7 +113,8 @@ The shop is a tab in the main menu. Whatever the player picks shows up on the ro
 | 600 cc | 10,000 | A sports bike without a real model, 300 km/h |
 | 1000 cc | 100,000 | A superbike without a real model, 400 km/h |
 | TANK YOU | 250,000 | A polite tank with a cannon, without a real model, 280 km/h |
-| NUSSAT | 750,000 | A red estate car without a real model, "FAST" on both sides, 800 km/h. The fastest vehicle and the most expensive item |
+| NUSSAT | 750,000 | A red estate car without a real model, "FAST" on both sides, 800 km/h. The fastest vehicle on the road |
+| JET LAG | 2,000,000 | A sleepy purple fighter jet without a real model, Mach 2.7. The fastest vehicle and the most expensive item |
 | Bratwurst Tractor Evo 4 | 15,000 | Cheap suit in black and neon green |
 | Alpacastars Misstep V2 | 80,000 | Mid-priced suit in black and red |
 | Bolognese Mozzarello RR Hot-Air | 400,000 | Expensive white suit with titanium dinner plates on shoulders, elbows and knees |
@@ -113,7 +132,7 @@ The shop is a tab in the main menu. Whatever the player picks shows up on the ro
 
 ### Rider
 
-A separate tab, free of charge: build and the colours of helmet, crest, visor, jacket, stripes, trousers, gloves and boots. Black is missing there on purpose, because it is sold in the shop.
+A separate tab, free of charge: build and the colours of helmet, crest, visor, jacket, stripes, trousers, gloves and boots. Black is missing there on purpose, because it is sold in the garage.
 
 ## Build order
 
@@ -121,8 +140,8 @@ A separate tab, free of charge: build and the colours of helmet, crest, visor, j
 |---|---|---|
 | 1 | Core loop | One biome, one-way traffic, leaning, mouse look, near-miss combo, crash with outside camera, restart, high score |
 | 2 | Character | Tailgaters, working mirrors, reacting drivers, first absurd vehicles |
-| 3 | Variety | Choice between highway and country road with oncoming traffic, day and night, headlight |
-| 4 | Motivation | Shop with two faster bikes, a tank, a car, suits and helmets, free customisation of the rider |
+| 3 | Variety | Choice between highway, country road with oncoming traffic and mountain pass, bends that have to be steered, day and night, headlight |
+| 4 | Motivation | Garage with two faster bikes, a tank, a car, a jet, suits and helmets, free customisation of the rider |
 
 After step 1, we test whether riding is fun before adding more. Riding slowly earns almost nothing, and since step 2 it also attracts the furious granny.
 
@@ -133,6 +152,6 @@ These defaults have not been explicitly decided and are easy to change:
 - WASD or arrow keys for riding, unless the player changes them
 - Speed shown in km/h
 - Game text in English
-- Four separate high scores, one for each road by day and at night, for the classic mode only
+- Six separate high scores, one for each road by day and at night, for the classic mode only
 - High scores, settings, points and purchases saved only on the player's PC
 - One points account and one set of high scores for all vehicles, also for rides in developer mode

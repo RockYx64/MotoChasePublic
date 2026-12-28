@@ -23,6 +23,11 @@ sealed class MeshBuilder
     /// <summary>Sky surfaces ignore fog and the bending of the road.</summary>
     public bool Sky;
 
+    public bool IsEmpty => positions.Count == 0;
+
+    /// <summary>The corners of a box around everything.</summary>
+    public (Vector3 Low, Vector3 High) Bounds => (positions.Aggregate(Vector3.Min), positions.Aggregate(Vector3.Max));
+
     /// <summary>Corners run counter-clockwise when seen from the visible side.</summary>
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color color) => Quad(a, b, c, d, color, color);
 
@@ -38,6 +43,16 @@ sealed class MeshBuilder
         n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : Vector3.UnitY;
         Add(a, n, colorA); Add(b, n, colorB); Add(c, n, colorC);
         Add(a, n, colorA); Add(c, n, colorC); Add(d, n, colorD);
+    }
+
+    /// <summary>Half a <see cref="Quad(Vector3, Vector3, Vector3, Vector3, Color)"/>.</summary>
+    public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color color)
+    {
+        a = Vector3.Transform(a, Transform);
+        b = Vector3.Transform(b, Transform);
+        c = Vector3.Transform(c, Transform);
+        Vector3 n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
+        Add(a, n, color); Add(b, n, color); Add(c, n, color);
     }
 
     /// <summary>

@@ -6,13 +6,12 @@ enum PassGrade { None, Close, Tight, Insane }
 
 /// <summary>Points, the near-miss combo and the statistics of one run.</summary>
 /// <param name="counts">False in free roam: then there are only statistics, and nothing ever earns a point.</param>
-sealed class Score(bool counts = true)
+/// <param name="minPassSpeed">See <see cref="Track.MinPassSpeed"/>.</param>
+sealed class Score(bool counts = true, float minPassSpeed = 25f)
 {
     public const int MaxMultiplier = 10;
     /// <summary>Seconds until the multiplier starts to drop.</summary>
     public const float ComboDuration = 5f;
-    /// <summary>Passing closely only counts above 90 km/h.</summary>
-    const float MinPassSpeed = 25f;
     /// <summary>
     /// For blowing something up. Never multiplied, and exactly what the cheapest close pass earns: whoever shoots a car
     /// has fun, whoever passes it closely gets more.
@@ -33,25 +32,27 @@ sealed class Score(bool counts = true)
     public float ComboTime { get; private set; }
 
     /// <param name="wheelie">On the rear wheel everything counts double.</param>
-    public void Ride(double metres, float speed, float dt, bool wheelie = false)
+    /// <param name="share">How much of speed and way earns points, see <see cref="BikeType.Worth"/>.</param>
+    public void Ride(double metres, float speed, float dt, bool wheelie = false, float share = 1f)
     {
         Distance += metres;
         Time += dt;
         TopSpeed = MathF.Max(TopSpeed, speed);
         if (!counts) return;
+        (metres, speed) = (metres * share, speed * share);
         // Below 50 km/h a metre is worth almost nothing, at 150 km/h about one point.
         float worth = 0.05f + MathF.Pow(MathF.Max(0f, speed - 14f) / 28f, 1.3f);
         Points += metres * worth * Multiplier * (wheelie ? 2 : 1);
 
         if (Multiplier == 1) return;
-        ComboTime -= dt * (speed < MinPassSpeed ? 3f : 1f);
+        ComboTime -= dt * (speed < minPassSpeed ? 3f : 1f);
         if (ComboTime > 0f) return;
         Multiplier--;
         ComboTime = Multiplier > 1 ? 1.5f : 0f;
     }
 
-    public static PassGrade Grade(float clearance, float speed) =>
-        speed < MinPassSpeed ? PassGrade.None
+    public PassGrade Grade(float clearance, float speed) =>
+        speed < minPassSpeed ? PassGrade.None
         : clearance < 0.28f ? PassGrade.Insane
         : clearance < 0.62f ? PassGrade.Tight
         : clearance < 1.15f ? PassGrade.Close

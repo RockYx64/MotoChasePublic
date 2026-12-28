@@ -8,7 +8,8 @@ namespace MotoChase;
 /// Everything is measured from the vehicle like the rest of the picture (x across the road, z backwards), so nothing
 /// trembles at any speed. Only for the eye: the ride does not notice who is watching it.
 /// </summary>
-sealed class ChaseCamera
+/// <param name="ride">Swings the stick round when the vehicle turns.</param>
+sealed class ChaseCamera(RideView ride)
 {
     /// <summary>How a kind of vehicle is filmed.</summary>
     /// <param name="Distance">Length of the stick.</param>
@@ -38,14 +39,21 @@ sealed class ChaseCamera
     /// <summary>How far the camera has to be away from where the mouse wants it, and how much of the way there is still missing.</summary>
     Vector3 detour, lag;
     Vector3 position, pivot, lastPlace, lastWanted;
-    float x, lastX, pace, lastSpeed, stretch, arrival, yaw, pitch, idle;
+    float x, lastX, y, lastY, pace, lastSpeed, stretch, arrival, yaw, pitch, idle;
     /// <summary>How far the camera looks to another side than the mouse wants, because it had to make way for something.</summary>
     float aside;
+
+    /// <summary>Where the stick points: the mouse turns it, and so does the vehicle.</summary>
+    float Stick => yaw - ride.Course;
+
+    /// <summary>How far away the camera is from what it looks at.</summary>
+    public float Reach => Vector3.Distance(position, pivot);
 
     static Rig RigOf(BikeType type) => type.Class switch
     {
         BikeClass.Car => new(7.2f, 1.15f, 0.25f, new(1.9f, 1.7f, 3.3f)),
         BikeClass.Tank => new(9.4f, 1.9f, 0.25f, new(2.2f, 2.2f, 3.9f)),
+        BikeClass.Jet => new(16.5f, 1.2f, 0.23f, Vector3.Zero),
         _ => new(4.7f, 1.25f, 0.27f, new(1.3f, 1.7f, 2f)),
     };
 
@@ -54,6 +62,7 @@ sealed class ChaseCamera
     {
         rig = RigOf(bike.Type);
         x = lastX = bike.X;
+        y = lastY = bike.Y;
         pace = lastSpeed = bike.Speed;
         stretch = yaw = pitch = idle = 0f;
         arrival = 0.65f;
@@ -71,6 +80,8 @@ sealed class ChaseCamera
         Turn(mouse, dt);
         x = Follow(x, lastX, bike.X, 9f, dt);
         lastX = bike.X;
+        y = Follow(y, lastY, bike.Y, 10f, dt);
+        lastY = bike.Y;
         // Falls back a little when the vehicle pulls away and comes closer when it brakes.
         pace = Follow(pace, lastSpeed, bike.Speed, 2.5f, dt);
         lastSpeed = bike.Speed;
@@ -89,8 +100,8 @@ sealed class ChaseCamera
     float Aside()
     {
         Vector3 stick = position - pivot;
-        var (sin, cos) = MathF.SinCos(yaw);
-        return MathF.IEEERemainder(MathF.Atan2(stick.X + 2f * sin, stick.Z + 2f * cos) - yaw, MathF.Tau);
+        var (sin, cos) = MathF.SinCos(Stick);
+        return MathF.IEEERemainder(MathF.Atan2(stick.X + 2f * sin, stick.Z + 2f * cos) - Stick, MathF.Tau);
     }
 
     /// <summary>As in first person, moving the mouse to the right shows what is on the right.</summary>
@@ -122,10 +133,16 @@ sealed class ChaseCamera
         float elevation = rig.Elevation + pitch;
         // The wide picture at high speed would make the vehicle small.
         float length = (rig.Distance * (1f - 0.16f * Growth(bike)) + stretch) * arrival;
-        var (sin, cos) = MathF.SinCos(yaw);
+        var (sin, cos) = MathF.SinCos(Stick);
         float flat = length * MathF.Cos(elevation);
-        pivot = new(x, rig.Height + 0.25f * bike.Lift, 0f);
+        pivot = new(x, y + rig.Height + 0.25f * bike.Lift, 0f);
         Vector3 wanted = pivot + new Vector3(sin * flat, length * MathF.Sin(elevation), cos * flat);
+        if (bike.Type.Flies)
+        {
+            // Nothing but air around it. The jet pulls away much further when it speeds up.
+            position = lastPlace = wanted + new Vector3(sin, 0f, cos) * (3f * stretch);
+            return;
+        }
 
         // Where the road is too narrow for the stick, the camera goes up instead of out.
         wanted.Y += 0.5f * MathF.Max(0f, MathF.Abs(wanted.X) - traffic.Track.RailX + RailSpace);
@@ -220,7 +237,7 @@ sealed class ChaseCamera
     /// <summary>How much wider the picture is than at walking pace: 1 at 250 km/h, and up to 1.5 beyond that.</summary>
     static float Growth(Bike bike)
     {
-        float ratio = MathF.Min(bike.Speed / Game.FastSpeed, 2f), usual = MathF.Min(ratio, 1f);
+        float ratio = MathF.Min(bike.Speed / bike.Type.FastSpeed, 2f), usual = MathF.Min(ratio, 1f);
         return MathF.Pow(usual, 1.6f) + 0.5f * (ratio - usual);
     }
 
@@ -228,10 +245,15 @@ sealed class ChaseCamera
     {
         float growth = Growth(bike), fov = 57f + 17f * growth;
         Vector3 stick = position - pivot;
-        float towards = yaw + aside, flat = new Vector2(stick.X, stick.Z).Length();
-        // The vehicle belongs into the lower half of the picture, most of all when looking ahead.
-        float down = MathF.Atan2(stick.Y, MathF.Max(flat, 1f)) - fov * (0.09f + 0.045f * MathF.Cos(towards)) * (MathF.PI / 180f);
-        Matrix4x4 rotation = Matrix4x4.CreateRotationZ(-0.1f * bike.Roll * MathF.Cos(towards)) * Matrix4x4.CreateRotationX(-down) * Matrix4x4.CreateRotationY(towards);
+        float towards = Stick + aside, flat = new Vector2(stick.X, stick.Z).Length();
+        float ahead = MathF.Cos(towards);
+        // The vehicle belongs into the lower half of the picture, most of all when looking ahead. In a tight bend the tilted
+        // view would push it out of the corner.
+        float down = MathF.Atan2(stick.Y, MathF.Max(flat, 1f)) - fov * (0.09f + 0.045f * ahead - 0.17f * MathF.Abs(ride.Gaze) * MathF.Max(ahead, 0f)) * (MathF.PI / 180f);
+        // Looks into the bend, unless the mouse wants to see something else.
+        float roll = (bike.Type.Flies ? 0.5f * bike.Roll : (bike.Type.IsBike ? 0.13f : 0.07f) * ride.Tilt) * ahead;
+        Matrix4x4 rotation = Matrix4x4.CreateRotationZ(-roll) * Matrix4x4.CreateRotationX(-down)
+            * Matrix4x4.CreateRotationY(towards - 0.55f * ride.Gaze * MathF.Max(ahead, 0f));
 
         float usual = MathF.Min(growth, 1f), shake = 0.001f + 0.006f * usual * usual + 0.006f * (growth - usual) + 0.012f * bike.Wobble;
         Vector3 eye = position + new Vector3(MathF.Sin(time * 31f), MathF.Sin(time * 41f + 1f), 0f) * shake;

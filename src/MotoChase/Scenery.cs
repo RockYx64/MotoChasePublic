@@ -8,6 +8,23 @@ abstract class Scenery
 {
     public const float ChunkLength = 36f;
 
+    /// <summary>What stands on the horizon instead of the usual hills.</summary>
+    public virtual Mesh? Horizon => null;
+
+    /// <summary>Everything along the road that can be seen.</summary>
+    /// <param name="behind">How many pieces behind the place of the picture are needed, and how many ahead of it.</param>
+    /// <param name="lampZ">See <see cref="World.Draw"/>.</param>
+    public virtual void Draw(Renderer r, double origin, int behind, int ahead, float time, bool night, float? lampZ)
+    {
+        int current = (int)Math.Floor(origin / ChunkLength);
+        for (int k = current - behind; k < current + ahead; k++)
+        {
+            Matrix4x4 chunk = Matrix4x4.CreateTranslation(0, 0, -(float)(k * (double)ChunkLength - origin));
+            DrawChunk(r, k, chunk, time, night);
+            if (lampZ is float lamp) DrawReflectors(r, chunk, lamp);
+        }
+    }
+
     /// <param name="k">Number of the piece. It alone decides what stands there, so a place always looks the same.</param>
     public abstract void DrawChunk(Renderer r, int k, Matrix4x4 chunk, float time, bool night);
 
@@ -26,6 +43,36 @@ abstract class Scenery
             foreach (int side in Util.Sides)
                 r.Draw(r.GlowCube, Matrix4x4.CreateScale(0.1f, 0.2f, 0.05f) * Matrix4x4.CreateTranslation(side * Posts.X, 0.86f, 0.09f - z) * chunk,
                     Util.Mix(new(70, 74, 84, 255), new(255, 250, 235, 255), bright));
+        }
+    }
+
+    Mesh? arrowLeft, arrowRight;
+
+    /// <summary>Signs with red arrows on the outside of tight bends show from far away where the road goes.</summary>
+    /// <param name="k">Number of the piece of road.</param>
+    /// <param name="x">Distance from the middle of the road.</param>
+    /// <param name="spacing">Metres between two signs.</param>
+    protected void DrawArrows(Renderer r, Track track, int k, Matrix4x4 chunk, float x, float spacing)
+    {
+        for (float z = spacing / 2; z < ChunkLength; z += spacing)
+        {
+            float curvature = track.Curvature(k * (double)ChunkLength + z);
+            if (MathF.Abs(curvature) < track.ArrowsFrom) continue;
+            Mesh sign = curvature > 0f ? arrowRight ??= Make(b => Arrow(b, 1)) : arrowLeft ??= Make(b => Arrow(b, -1));
+            r.Draw(sign, Matrix4x4.CreateTranslation(-MathF.Sign(curvature) * x, 0, -z) * chunk);
+        }
+    }
+
+    /// <param name="way">+1 points to the right, -1 to the left.</param>
+    static void Arrow(MeshBuilder b, int way)
+    {
+        const float middle = 1.5f, half = 0.42f, front = 0.05f;
+        foreach (int side in Util.Sides) b.Cylinder(new(side * 0.3f, 0, 0), new(side * 0.3f, middle, 0), 0.035f, 0.035f, 6, Palette.Metal);
+        b.Box(new(0, middle, 0.01f), new(1.12f, 2f * half + 0.1f, 0.06f), Palette.White);
+        foreach (int up in Util.Sides)
+        {
+            Vector3 P(float x, float y) => new(way * x, middle + up * y, front);
+            b.QuadOut(P(-0.28f, half), P(0.06f, half), P(0.4f, 0f), P(0.06f, 0f), new(0, middle, 0), new(226, 48, 42, 255));
         }
     }
 
