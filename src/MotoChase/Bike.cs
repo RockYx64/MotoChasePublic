@@ -123,7 +123,11 @@ sealed class Bike
 
     /// <param name="wheelie">The rider pulls the front wheel up.</param>
     /// <param name="curvature">How tight the bend below the wheels is, see <see cref="Track.Curvature"/>.</param>
-    public void Update(float steer, float throttle, float brake, float dt, bool wheelie = false, float curvature = 0f)
+    /// <param name="better">How much better the tyres hold than elsewhere, see <see cref="Track.Grip"/>.</param>
+    /// <param name="mercy">See <see cref="Track.Mercy"/>.</param>
+    /// <param name="rail">See <see cref="Track.RailX"/>.</param>
+    public void Update(float steer, float throttle, float brake, float dt, bool wheelie = false, float curvature = 0f,
+        float better = 1f, float mercy = 0f, float rail = float.MaxValue)
     {
         Throttle = Util.Damp(Throttle, throttle, 12f, dt);
         Brake = Util.Damp(Brake, brake, 14f, dt);
@@ -131,21 +135,23 @@ sealed class Bike
         float topSpeed = Type.TopSpeed;
         float acceleration = Type.Curve.Length > 0
             ? Throttle * Type.PullAt(Speed) : Throttle * Type.Power * (1f - MathF.Pow(MathF.Min(Speed / topSpeed, 1f), 1.6f));
+        // Tyres that are busy with a hairpin have little left for the gas.
+        acceleration *= 1f - Bend.Busy;
         if (Manual) acceleration = InGear(acceleration);
         acceleration -= (1f - Throttle) * (1.2f + Type.Drag * Speed * Speed);
-        acceleration -= Brake * Type.Brakes + 7f * Bend.Slide;
+        acceleration -= Brake * Type.Brakes + 7f * (1f + mercy) * Bend.Slide;
         Speed = Math.Clamp(Speed + acceleration * dt, 0f, topSpeed);
 
         Steer = Util.Damp(Steer, steer, 9f, dt);
         // With only one wheel on the road the bike answers more slowly.
-        Lean = Util.Damp(Lean, steer * Bend.Room(steer) * MaxLean, steer == 0f ? Type.Response + 1.5f : Type.Response - Lift, dt);
+        Lean = Util.Damp(Lean, steer * Bend.Room(steer, rail - HalfWidth - X * MathF.Sign(steer)) * MaxLean, steer == 0f ? Type.Response + 1.5f : Type.Response - Lift, dt);
         // Barely moves sideways when rolling slowly, slightly heavier at top speed.
         float agility = Type.Agility * Util.SmoothStep(Speed / 14f) * (1f - 0.25f * Speed / topSpeed) * (1f - 0.25f * Lift);
         agility = MathF.Min(agility, MaxAngle * Speed);
         steered = Util.Damp(steered, Lean / MaxLean * agility, 8f, dt);
         // On the inside of a bend the way is shorter and the circle is smaller.
         float shorter = 1f / MathF.Max(1f - curvature * X, 0.5f);
-        Bend.Update(steer, Speed, curvature * shorter, Type.GripAt(Speed) * (1f - 0.3f * Lift) * (1f - 0.35f * loose), dt);
+        Bend.Update(steer, Speed, curvature * shorter, Type.GripAt(Speed) * better * (1f - 0.3f * Lift) * (1f - 0.35f * loose), dt, mercy);
         loose = 0f;
 
         Wobble = MathF.Max(Wobble, 0.22f * Bend.Slide);

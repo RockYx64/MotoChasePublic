@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using Raylib_cs;
 
@@ -10,8 +11,9 @@ namespace MotoChase;
 /// <param name="Flying">The jet is in the air, with its wheels folded away.</param>
 /// <param name="Burn">How long the flame of the jet is; 1 is full throttle.</param>
 /// <param name="Bank">How far the jet leans to the right, for its artificial horizon.</param>
+/// <param name="LeftCase">How much of the suitcase under the left wing is there. It grows back after a shot.</param>
 readonly record struct BikeState(float Steer, float Speed, float Rpm, int Gear, bool Light, float Recoil = 0f, bool Flying = false, float Burn = 0f,
-    float Bank = 0f);
+    float Bank = 0f, float LeftCase = 1f, float RightCase = 1f);
 
 /// <summary>
 /// The parts in which the motorbikes, the car and the tank differ. Bike coordinates: origin on the road between the
@@ -25,6 +27,8 @@ sealed class BikeShape
     /// <summary>What only a jet has: wheels that fold away, and a flame that starts at z = 0 and is one metre long.</summary>
     public readonly MeshBuilder Wheels = new(), Flame = new();
     public Vector3 Nozzle { get; init; }
+    /// <summary>The suitcases under its wings, left and right. Each one leaves when it is fired.</summary>
+    public readonly MeshBuilder[] Cases = [new(), new()];
     /// <summary>Its artificial horizon, and where that is on the instruments. Also means that the screen shows Mach numbers instead of gears.</summary>
     public readonly MeshBuilder Horizon = new();
     public Vector3 HorizonPlace { get; init; }
@@ -111,27 +115,19 @@ readonly record struct WheelGrip(Vector3 Place, float Twist, Vector3 Elbow, bool
 /// <summary>A motorbike, the car or the tank without its rider.</summary>
 sealed class BikeModel
 {
-    readonly BikeShape shape;
-    readonly Mesh body, glass, barrel, handlebar, leftMirror, rightMirror, needle, lampOn, lampOff, wheels, flame, horizon;
+    readonly BikeType type;
+    BikeShape shape;
+    VehiclePaint paint;
+    Mesh body, glass, barrel, handlebar, wheels, flame, horizon;
+    readonly Mesh leftMirror, rightMirror, needle, lampOn, lampOff;
     readonly Mesh? innerMirror;
+    Mesh[] cases;
     readonly Mesh[] digits = [];
 
-    public BikeModel(BikeType type)
+    public BikeModel(BikeType type, VehiclePaint paint)
     {
-        shape = type.Kind switch
-        {
-            BikeKind.Cc600 => SportBikes.SixHundred(),
-            BikeKind.Cc1000 => SportBikes.Thousand(),
-            BikeKind.Tank => PoliteTank.Create(),
-            BikeKind.Nussat => EstateCar.Create(),
-            BikeKind.JetLag => FighterJet.Create(),
-            _ => BeginnerBike.Create(),
-        };
-        body = shape.Body.Build();
-        glass = shape.Glass.Build();
-        barrel = shape.Barrel.Build();
-        (wheels, flame, horizon) = (shape.Wheels.Build(), shape.Flame.Build(), shape.Horizon.Build());
-        handlebar = shape.Handlebar.Build();
+        this.type = type;
+        Build(paint);
         // The picture is filmed looking backwards, so each mirror shows it flipped. Both include the middle.
         leftMirror = BuildMirror(-1, 1f, 0.4f);
         rightMirror = BuildMirror(1, 0.6f, 0f);
@@ -168,6 +164,35 @@ sealed class BikeModel
             m.PictureOval(MeshBuilder.Mirror(shape.MirrorCenter, side), 0.124f, 0.066f, 28, u0, u1);
             return m.Build();
         }
+    }
+
+    [MemberNotNull(nameof(shape), nameof(paint), nameof(cases))]
+    void Build(VehiclePaint wanted)
+    {
+        paint = wanted;
+        shape = type.Kind switch
+        {
+            BikeKind.Cc600 => SportBikes.SixHundred(paint),
+            BikeKind.Cc1000 => SportBikes.Thousand(paint),
+            BikeKind.Tank => PoliteTank.Create(paint),
+            BikeKind.Nussat => EstateCar.Create(paint),
+            BikeKind.JetLag => FighterJet.Create(paint),
+            _ => BeginnerBike.Create(paint),
+        };
+        body = shape.Body.Build();
+        glass = shape.Glass.Build();
+        barrel = shape.Barrel.Build();
+        (wheels, flame, horizon) = (shape.Wheels.Build(), shape.Flame.Build(), shape.Horizon.Build());
+        cases = [.. shape.Cases.Select(b => b.Build())];
+        handlebar = shape.Handlebar.Build();
+    }
+
+    /// <summary>Has to be called before drawing. As long as the paint is the same, it does nothing.</summary>
+    public void Paint(VehiclePaint wanted)
+    {
+        if (wanted == paint) return;
+        foreach (Mesh old in (Mesh[])[body, glass, barrel, handlebar, wheels, flame, horizon, .. cases]) Raylib.UnloadMesh(old);
+        Build(wanted);
     }
 
     /// <summary>Places the origin in the middle of the handlebar.</summary>
@@ -214,6 +239,9 @@ sealed class BikeModel
         r.Draw(handlebar, bar);
         if (barrel.VertexCount > 0) r.Draw(barrel, Matrix4x4.CreateTranslation(0, 0, 0.55f * state.Recoil * state.Recoil) * transform);
         if (wheels.VertexCount > 0 && !state.Flying) r.Draw(wheels, transform);
+        for (int i = 0; i < cases.Length; i++)
+            if (cases[i].VertexCount > 0 && (i == 0 ? state.LeftCase : state.RightCase) is > 0.01f and float there)
+                r.Draw(cases[i], Matrix4x4.CreateScale(there, MeshBuilder.Mirror(FighterJet.Rack, Util.Sides[i]) + new Vector3(0, 0.33f, 0)) * transform);
         if (state.Burn > 0f)
         {
             // One can see through it, so it must not hide what is drawn behind it later.

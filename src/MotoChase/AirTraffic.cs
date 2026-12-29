@@ -10,6 +10,8 @@ sealed class Aircraft : Vehicle
     public float HomeX, HomeY, Phase;
     /// <summary>How far it leans to its side.</summary>
     public float Bank;
+    /// <summary>A suitcase is already on its way there.</summary>
+    public bool Expecting;
 
     /// <summary>Where the middle of one of its parts is, seen from the player's side.</summary>
     public Vector2 PlaceOf(in AirPart part) => new(X + part.Center.X * Direction, Y + part.Center.Y);
@@ -185,6 +187,23 @@ sealed class AirTraffic(AircraftType[] types, Random rng)
             }
         }
         return result;
+    }
+
+    /// <summary>The first aircraft that is hit between two places on the way, or null.</summary>
+    /// <param name="aim">How close is close enough, in metres.</param>
+    public Aircraft? Shoot(double from, double to, Vector2 place, float aim)
+    {
+        Aircraft? hit = null;
+        foreach (Aircraft a in Aircraft)
+        {
+            if (a.Wrecked || a.S + a.HalfLength < from || a.S - a.HalfLength > to || hit != null && a.S > hit.S) continue;
+            foreach (AirPart part in a.Kind.Parts)
+            {
+                Vector2 beyond = Vector2.Abs(place - a.PlaceOf(part)) - new Vector2(part.Half.X, part.Half.Y);
+                if (Vector2.Max(beyond, Vector2.Zero).Length() < part.Radius + aim) hit = a;
+            }
+        }
+        return hit;
     }
 
     /// <summary>The same as for the road, see <see cref="Traffic.CollectOvertakes"/>.</summary>

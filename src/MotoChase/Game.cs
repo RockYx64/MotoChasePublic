@@ -6,7 +6,7 @@ namespace MotoChase;
 /// <summary>What the player wants to do this frame.</summary>
 /// <param name="Light">The light switch was pressed.</param>
 /// <param name="Shift">+1 to shift up, -1 to shift down; only used by the manual gearbox.</param>
-/// <param name="Wheelie">The key for the wheelie is held. In the tank it fires the cannon.</param>
+/// <param name="Wheelie">The key for the wheelie is held. In the tank and in the jet it fires.</param>
 /// <param name="Fire">Another way to fire: the left mouse button is held.</param>
 /// <param name="View">The key that changes between first and third person was pressed.</param>
 /// <param name="Climb">Only for the jet: +1 as long as the key for shifting up is held, -1 for the other one.</param>
@@ -39,7 +39,7 @@ sealed partial class Game
     readonly Renderer renderer = new();
     readonly World world = new();
     /// <summary>One for every kind of bike.</summary>
-    readonly BikeModel[] bikeModels = [.. BikeType.All.Select(type => new BikeModel(type))];
+    readonly BikeModel[] bikeModels;
     readonly RiderModel riderModel = new();
     /// <summary>What can be seen next to the menu on the title.</summary>
     readonly Showroom showroom = new();
@@ -110,7 +110,7 @@ sealed partial class Game
     bool Outside => Mode == Mode.Riding && settings.ThirdPerson;
     HighScore HighScore => HighScoreOf(settings.Track, settings.Night);
     Outfit Outfit => new(garage.Look, garage.Suit.Kind, garage.Helmet.Kind);
-    BikeModel BikeModel => bikeModels[(int)bike.Type.Kind];
+    BikeModel BikeModel => ModelOf(bike.Type);
 
     public Mode Mode { get; private set; }
     public bool Paused { get; private set; }
@@ -131,6 +131,7 @@ sealed partial class Game
         this.settings = settings;
         this.garage = garage;
         garage.DeveloperMode = settings.DeveloperMode;
+        bikeModels = [.. BikeType.All.Select(type => new BikeModel(type, garage.PaintOf(type)))];
         this.audio = audio;
         hud = new Hud(ui, settings);
         menu = new Menu(ui, settings, garage)
@@ -348,7 +349,7 @@ sealed partial class Game
         for (int i = 0; i < steps && Mode == Mode.Riding; i++)
         {
             double s = bike.S;
-            bike.Update(controls.Steer, controls.Throttle, controls.Brake, step, controls.Wheelie, Track.Curvature(bike.S));
+            bike.Update(controls.Steer, controls.Throttle, controls.Brake, step, controls.Wheelie, Track.Curvature(bike.S), Track.Grip, Track.Mercy, Track.RailX);
             score.Ride(bike.S - s, bike.Speed, step, bike.Wheelie);
             traffic.Update(new Obstacle(bike), difficulty, step);
             // She is only after those who are after points.
@@ -544,6 +545,7 @@ sealed partial class Game
         else if (bike.Type.Class == BikeClass.Car) crashEye += new Vector3(bike.X > 0f ? -2.6f : 2.6f, 0.9f, 2.2f);
         crashShift = Vector3.Zero;
         cannon.Silence();
+        luggage?.Silence();
         crash = new CrashScene(bike, BikeTransform(), traffic, rng) { Thud = speed => audio?.Boing(speed) };
         bool granny = other == tailgater.Car;
         tailgater.Release();
@@ -614,9 +616,11 @@ sealed partial class Game
         if (Flying) AirTraffic.Draw(renderer, bike.S, settings.Night, position, 1f);
         traffic.Draw(renderer, bike.S, settings.Night);
         cannon.Draw(renderer, bike.S, position);
+        if (Flying) Luggage.Wrecks.Draw(renderer, bike.S, position);
         particles.Draw(renderer, bike.S);
         renderer.BeginGlow();
         if (Flying) AirTraffic.DrawLights(renderer, bike.S, settings.Night);
+        if (Flying) Luggage.Wrecks.DrawLights(renderer, bike.S, settings.Night);
         traffic.DrawLights(renderer, bike.S, settings.Night);
         renderer.EndGlow();
         renderer.End();
@@ -658,6 +662,7 @@ sealed partial class Game
         renderer.EndRigid();
         crash?.DrawChute(renderer, origin);
         cannon.Draw(renderer, origin, camera.Position);
+        if (Flying) Luggage.Draw(renderer, origin, cameraPosition, garage.PaintOf(bike.Type));
         particles.Draw(renderer, origin);
         renderer.BeginGlow();
         traffic.DrawLights(renderer, origin, settings.Night);
@@ -692,9 +697,17 @@ sealed partial class Game
         Raylib.ClearBackground(Ui.Black);
         ui.Begin(width, height);
         BikeType type = menu.ShownBike;
-        showroom.Draw(renderer, ui, menu.Exhibit, menu.Room, type, bikeModels[(int)type.Kind], riderModel,
+        showroom.Draw(renderer, ui, menu.Exhibit, menu.Room, type, ModelOf(type), riderModel,
             new Outfit(garage.Look, menu.ShownSuit.Kind, menu.ShownHelmet.Kind));
         Execute(menu.Draw(ride: null, input));
+    }
+
+    /// <summary>The model of a vehicle in the colours the player has chosen for it.</summary>
+    BikeModel ModelOf(BikeType type)
+    {
+        BikeModel model = bikeModels[(int)type.Kind];
+        model.Paint(garage.PaintOf(type));
+        return model;
     }
 
     Matrix4x4 WreckTransform(double origin) => crash!.WreckTransform * Matrix4x4.CreateTranslation(0, 0, crash.OffsetTo(origin));
@@ -763,7 +776,8 @@ sealed partial class Game
 
         Matrix4x4 transform = BikeTransform();
         var state = new BikeState(bike.Bars, bike.Speed, bike.Rpm, bike.Gear, lightOn, cannon.Recoil, Flying,
-            Flying ? MathF.Max(0f, bike.Throttle * (0.75f + 0.25f * bike.Speed / bike.Type.TopSpeed) * (1f + 0.07f * MathF.Sin(time * 71f)) - 0.02f) : 0f, bike.Lean);
+            Flying ? MathF.Max(0f, bike.Throttle * (0.75f + 0.25f * bike.Speed / bike.Type.TopSpeed) * (1f + 0.07f * MathF.Sin(time * 71f)) - 0.02f) : 0f, bike.Lean,
+            Flying ? Luggage.Rack(-1) : 1f, Flying ? Luggage.Rack(1) : 1f);
         // Seen from above, a bike on its rear wheel is shorter.
         Matrix4x4 shorter = Matrix4x4.CreateScale(1f, 1f, MathF.Cos(bike.LiftAngle), bike.Type.RearAxle with { Y = 0f });
         renderer.Draw(shadows[(int)bike.Type.Kind], shorter * Matrix4x4.CreateRotationY(-bike.Nose) * Matrix4x4.CreateTranslation(bike.X, 0, 0));

@@ -12,17 +12,25 @@ readonly record struct BendAhead(int Way, float Speed, float Hurry)
     /// <summary>The bend that needs the hardest braking, or null as long as there is no need to brake for any.</summary>
     public static BendAhead? Find(Bike bike, Track track)
     {
-        float speed = bike.Speed, brakes = bike.Type.Brakes, step = MathF.Max(2f, speed * 0.08f), reach = speed * 1.5f + speed * speed / (0.7f * brakes);
+        float speed = bike.Speed, brakes = bike.Type.Brakes, step = MathF.Max(2f, speed * 0.08f);
+        // Where one hairpin follows the other, the sign comes a little earlier.
+        float least = 0.35f - 0.08f * track.Mercy, reach = speed * 1.5f + speed * speed / (2f * least * brakes);
         BendAhead? worst = null;
+        float place = 0f;
         for (float way = 0f; way < reach; way += step)
         {
-            float curvature = track.Curvature(bike.S + way), safe = 0.94f * bike.Type.BendSpeed(curvature);
+            float curvature = track.Curvature(bike.S + way), safe = 0.94f * bike.Type.BendSpeed(curvature, track.Grip);
             // At its top speed nothing is faster than a bend that can be ridden at top speed.
             if (safe >= 0.93f * bike.Type.TopSpeed || speed <= safe) continue;
             float hurry = (speed * speed - safe * safe) / (2f * MathF.Max(way - 0.3f * speed, 2f)) / brakes;
-            if (hurry > 0.35f && (worst == null || hurry > worst.Value.Hurry)) worst = new(MathF.Sign(curvature), safe, hurry);
+            if (hurry > least && (worst == null || hurry > worst.Value.Hurry)) (worst, place) = (new(MathF.Sign(curvature), safe, hurry), way);
         }
-        return worst;
+        if (worst is not BendAhead bend || track.Mercy <= 0f) return worst;
+        // A hairpin gets tighter and tighter at first. The sign shows the speed for all of it, not for its harmless beginning.
+        float tightest = 0f;
+        for (float way = place; way < place + 40f && track.Curvature(bike.S + way) * bend.Way is > 0f and float curvature; way += 2f)
+            tightest = MathF.Max(tightest, curvature);
+        return bend with { Speed = MathF.Min(bend.Speed, 0.94f * bike.Type.BendSpeed(tightest, track.Grip)) };
     }
 }
 

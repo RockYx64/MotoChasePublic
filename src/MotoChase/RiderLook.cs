@@ -31,6 +31,9 @@ sealed class RiderLook
 
     public static int ShadeCount => Shades.Length;
 
+    /// <summary>The vehicles can have these colours, too.</summary>
+    public static Color Shade(string name) => Array.Find(Shades, s => s.Name == name).Color;
+
     /// <summary>Whether a part belongs to the helmet. Everything else is part of the suit.</summary>
     public static bool OnHelmet(RiderPart part) => part is RiderPart.Helmet or RiderPart.Crest or RiderPart.Visor;
 
@@ -74,15 +77,17 @@ sealed class RiderLook
         }
     }
 
-    public void Load(string name, string value)
+    /// <summary>Reads a line of the save file. Returns false if it is about something else.</summary>
+    public bool Load(string name, string value)
     {
         if (name == nameof(Build))
         {
             if (Array.IndexOf(Enum.GetNames<RiderBuild>(), value) is >= 0 and int build) Build = (RiderBuild)build;
-            return;
+            return true;
         }
         int part = Array.IndexOf(Enum.GetNames<RiderPart>(), name), shade = Array.FindIndex(Shades, s => s.Name == value);
         if (part >= 0 && shade >= 0) shades[part] = shade;
+        return part >= 0;
     }
 
     public IEnumerable<string> Save() => [$"{nameof(Build)}={Build}", .. Parts.Select(part => $"{part}={Shades[this[part]].Name}")];

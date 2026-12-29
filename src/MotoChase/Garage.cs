@@ -26,6 +26,10 @@ sealed class Garage
     readonly HashSet<string> owned = [];
     /// <summary>What really belongs to the player and was in use last, one of every kind. Developer mode gives it back.</summary>
     readonly Dictionary<Type, ShopItem> lastOwned = [];
+    /// <summary>One for every vehicle.</summary>
+    readonly VehiclePaint[] paints = [.. BikeType.All.Select(VehiclePaint.OriginalOf)];
+    /// <summary>Lines of the save file from a newer version of the game. They are written back as they are.</summary>
+    readonly List<string> unknown = [];
     bool developerMode;
 
     /// <summary>What the player has earned and not spent yet.</summary>
@@ -133,6 +137,17 @@ sealed class Garage
         Save();
     }
 
+    /// <summary>Nobody can paint what they do not own. In the shop everything has its original colours.</summary>
+    public VehiclePaint PaintOf(BikeType bike) => Owns(bike) ? paints[(int)bike.Kind] : VehiclePaint.OriginalOf(bike);
+
+    /// <summary>Paints a vehicle, free of charge.</summary>
+    public void ChangePaint(VehiclePaint paint)
+    {
+        if (!Owns(paint.Type)) return;
+        paints[(int)paint.Type.Kind] = paint;
+        Save();
+    }
+
     void Load()
     {
         string[] lines;
@@ -161,7 +176,10 @@ sealed class Garage
                 case "WearsSuit": suit = Renamed(parts[1]); break;
                 case "WearsHelmet": helmet = Renamed(parts[1]); break;
                 case "Clothes": clothes = parts[1]; break;
-                default: Look.Load(parts[0], parts[1]); break;
+                default:
+                    if (VehiclePaint.Load(parts[0], parts[1]) is VehiclePaint paint) paints[(int)paint.Type.Kind] = paint;
+                    else if (!Look.Load(parts[0], parts[1])) unknown.Add(line);
+                    break;
             }
         }
 
@@ -194,6 +212,7 @@ sealed class Garage
         [
             $"{nameof(Points)}={Points.ToString(CultureInfo.InvariantCulture)}", $"Owned={string.Join(',', owned)}",
             $"{nameof(Bike)}={Bike.Id}", $"WearsSuit={Suit.Id}", $"WearsHelmet={Helmet.Id}", .. Look.Save(),
+            .. paints.SelectMany(paint => paint.Save()), .. unknown,
             .. developerMode ? [$"LastOwned={string.Join(',', lastOwned.Values.Select(SaveName))}"] : (string[])[],
         ];
         try

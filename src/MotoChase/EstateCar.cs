@@ -4,15 +4,29 @@ using Raylib_cs;
 namespace MotoChase;
 
 /// <summary>
-/// The red family estate from the shop: long roof with silver rails, sloping tailgate, low and wide front, white lettering
-/// on both sides. Does not carry the badge or the name of any real maker. It has real windows and a cockpit, because the
-/// player sits inside.
+/// The family estate from the shop, red unless the player paints it: long roof with silver rails, sloping
+/// tailgate, low and wide front, white lettering on both sides. Does not carry the badge or the name of any real maker.
+/// It has real windows and a cockpit, because the player sits inside.
 /// </summary>
-static class EstateCar
+sealed class EstateCar(VehiclePaint paint)
 {
-    static readonly Color Paint = new(206, 24, 34, 255), DarkPaint = new(164, 18, 30, 255), Trim = new(30, 31, 36, 255), Chrome = new(206, 210, 218, 255);
-    static readonly Color Dash = new(52, 54, 62, 255), DashLow = new(40, 41, 48, 255), Lining = new(150, 152, 156, 255), Cloth = new(74, 78, 90, 255);
-    static readonly Color Window = new(54, 70, 86, 105), Alloy = new(186, 190, 198, 255);
+    static readonly Color Red = new(206, 24, 34, 255), DarkRed = new(164, 18, 30, 255), Plastic = new(30, 31, 36, 255), Chrome = new(206, 210, 218, 255);
+    static readonly Color Dash = new(52, 54, 62, 255), DashLow = new(40, 41, 48, 255), Lining = new(150, 152, 156, 255);
+    static readonly Color Window = new(54, 70, 86, 105);
+
+    public static readonly PaintJob[] Parts =
+    [
+        new(PaintPart.Primary, Red), new(PaintPart.Secondary, DarkRed, FollowsBody: true), new(PaintPart.Roof, Red, FollowsBody: true), new(PaintPart.Trim, Plastic),
+        new(PaintPart.Lettering, Palette.White), new(PaintPart.Rims, new(186, 190, 198, 255)), new(PaintPart.Seats, new(74, 78, 90, 255)),
+    ];
+
+    Color Paint { get; } = paint[PaintPart.Primary];
+    /// <summary>For folds and for whatever is recessed. The lower half of the doors has a colour of its own.</summary>
+    Color DarkPaint { get; } = paint.Shade(PaintPart.Primary, DarkRed);
+    Color Roof { get; } = paint[PaintPart.Roof];
+    Color Trim { get; } = paint[PaintPart.Trim];
+    Color Alloy { get; } = paint[PaintPart.Rims];
+    Color Cloth { get; } = paint[PaintPart.Seats];
 
     /// <summary>The driver sits on the left.</summary>
     const float DriverX = -0.36f;
@@ -43,7 +57,9 @@ static class EstateCar
     /// <summary>The edge of the roof on the right side. In front of it, the windscreen goes on at the same height.</summary>
     static readonly Vector3[] RoofEdge = [V(0.62f, 1.4f, RoofFront), V(0.655f, 1.445f, 0.35f), V(0.65f, 1.44f, 1.1f), V(0.61f, 1.405f, RoofRear)];
 
-    public static BikeShape Create()
+    public static BikeShape Create(VehiclePaint paint) => new EstateCar(paint).Build();
+
+    BikeShape Build()
     {
         const float tilt = -0.42f;
         var shape = new BikeShape
@@ -82,8 +98,9 @@ static class EstateCar
     }
 
     /// <summary>Bonnet, wings, doors and sills, from inside as well.</summary>
-    static void LowerBody(MeshBuilder b)
+    void LowerBody(MeshBuilder b)
     {
+        Color lower = paint[PaintPart.Secondary], gap = paint.Shade(PaintPart.Primary, new(96, 12, 22, 255)), lowerGap = paint.Shade(PaintPart.Secondary, new(96, 12, 22, 255));
         for (int i = 0; i + 1 < Sections.Length; i++)
             foreach (int side in Util.Sides)
             {
@@ -91,7 +108,7 @@ static class EstateCar
                 Vector3 inside = V(0, 0.5f, (front[1].Z + back[1].Z) / 2);
                 if (i < CowlSection) b.QuadOut(front[0], front[1], back[1], back[0], inside, Paint);
                 b.QuadOut(front[1], front[2], back[2], back[1], inside, Paint);
-                b.QuadOut(front[2], front[3], back[3], back[2], inside, DarkPaint);
+                b.QuadOut(front[2], front[3], back[3], back[2], inside, lower);
                 b.QuadOut(front[3], front[3] with { X = 0 }, back[3] with { X = 0 }, back[3], inside, Trim);
                 if (i < CowlSection) continue;
                 // The doors from inside, and the floor.
@@ -119,7 +136,7 @@ static class EstateCar
                 Vector3 On(int corner, float dz) =>
                     MeshBuilder.Mirror(Edge([.. Sections.Select(s => s[corner])], z + dz) + V(0.005f, 0, 0), side);
                 for (int corner = 1; corner < 3; corner++)
-                    b.QuadOut(On(corner, -0.007f), On(corner, 0.007f), On(corner + 1, 0.007f), On(corner + 1, -0.007f), V(0, 0.6f, z), new(96, 12, 22, 255));
+                    b.QuadOut(On(corner, -0.007f), On(corner, 0.007f), On(corner + 1, 0.007f), On(corner + 1, -0.007f), V(0, 0.6f, z), corner == 1 ? gap : lowerGap);
             }
         }
     }
@@ -135,7 +152,7 @@ static class EstateCar
     static Vector3 OnSide(float z, float t) => Vector3.Lerp(Edge([.. Sections.Select(s => s[1])], z), Edge(RoofEdge, z), t);
 
     /// <summary>Pillars, windows, roof and rails.</summary>
-    static void Greenhouse(MeshBuilder b, MeshBuilder glass)
+    void Greenhouse(MeshBuilder b, MeshBuilder glass)
     {
         foreach (int side in Util.Sides)
         {
@@ -177,7 +194,7 @@ static class EstateCar
             {
                 Vector3 a = MeshBuilder.Mirror(RoofEdge[i], side), c = MeshBuilder.Mirror(RoofEdge[i + 1], side);
                 Vector3 top = V(0, a.Y + 0.045f, a.Z), topBack = V(0, c.Y + 0.045f, c.Z), inside = V(0, 1.2f, a.Z);
-                b.QuadOut(a, c, topBack, top, inside, Paint);
+                b.QuadOut(a, c, topBack, top, inside, Roof);
                 Vector3 down = V(0, 0.035f, 0);
                 b.QuadOut(a - down, c - down, topBack - down, top - down, V(0, 3f, a.Z), Lining);
                 // The edge above the windows, a bit of it visible from inside.
@@ -209,7 +226,7 @@ static class EstateCar
         {
             Vector3 M(Vector3 p) => MeshBuilder.Mirror(p, side);
             b.Blade(M(tailFoot), M(tailFoot - V(0.1f, 0, 0)), M(tailHead - V(0.06f, 0, 0)), M(tailHead), 0.04f, Paint);
-            b.Blade(M(V(0, 1.45f, RoofRear - 0.02f)), M(tailHead - V(0.02f, 0f, 0.02f)), M(tailHead - V(0.05f, 0.025f, -0.17f)), M(V(0, 1.41f, RoofRear + 0.18f)), 0.035f, Paint);
+            b.Blade(M(V(0, 1.45f, RoofRear - 0.02f)), M(tailHead - V(0.02f, 0f, 0.02f)), M(tailHead - V(0.05f, 0.025f, -0.17f)), M(V(0, 1.41f, RoofRear + 0.18f)), 0.035f, Roof);
         }
         b.Box(V(0, 1.02f, Tail - 0.02f), V(1.4f, 0.07f, 0.05f), Paint);
         b.Cylinder(V(0, 1.03f, Tail + 0.01f), V(0.38f, 1.09f, Tail - 0.03f), 0.01f, 0.007f, 5, Trim);
@@ -222,7 +239,7 @@ static class EstateCar
     }
 
     /// <summary>A low black grille that joins the headlights, and a wide mouth below it.</summary>
-    static void Front(MeshBuilder b)
+    void Front(MeshBuilder b)
     {
         Vector3[] first = Sections[0];
         foreach (int side in Util.Sides)
@@ -247,7 +264,7 @@ static class EstateCar
         b.Box(V(0, 0.42f, -2.385f), V(0.5f, 0.11f, 0.02f), Palette.White);
         // Turned around, so it can be read from the front.
         b.Transform = Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, 0.42f, -2.397f);
-        VehicleModels.PixelText(b, "FAST 1", Vector3.Zero, 0.017f, Trim, 0.01f);
+        VehicleModels.PixelText(b, "FAST 1", Vector3.Zero, 0.017f, Plastic, 0.01f);
         b.Transform = Matrix4x4.Identity;
     }
 
@@ -262,7 +279,7 @@ static class EstateCar
         }
     }
 
-    static void Rear(MeshBuilder b)
+    void Rear(MeshBuilder b)
     {
         Vector3[] last = Sections[^1];
         foreach (int side in Util.Sides)
@@ -283,13 +300,14 @@ static class EstateCar
         b.Box(V(0, 0.92f, 2.29f), V(0.8f, 0.018f, 0.04f), Chrome);
         b.Box(V(0, 0.74f, 2.32f), V(0.6f, 0.16f, 0.03f), DarkPaint);
         b.Box(V(0, 0.74f, 2.335f), V(0.5f, 0.11f, 0.02f), Palette.White);
-        VehicleModels.PixelText(b, "FAST 1", V(0, 0.74f, 2.345f), 0.017f, Trim, 0.01f);
+        VehicleModels.PixelText(b, "FAST 1", V(0, 0.74f, 2.345f), 0.017f, Plastic, 0.01f);
     }
 
     /// <summary>FAST, in slanted letters across both doors, readable from both sides.</summary>
-    static void Lettering(MeshBuilder b, int side)
+    void Lettering(MeshBuilder b, int side)
     {
         const string text = "FAST";
+        Color color = VehiclePaint.Readable(paint[PaintPart.Lettering], Paint);
         const float pixel = 0.098f, high = 0.066f, slant = 0.3f, middle = -0.02f;
         float width = VehicleModels.PixelWidth(text) * pixel;
         // Stays white on the side that is turned away from the sun as well.
@@ -305,12 +323,12 @@ static class EstateCar
                 return MeshBuilder.Mirror(Vector3.Lerp(crease, shoulder, t) with { Z = z } + V(0.014f, 0, 0), side);
             }
             float left = column * pixel, bottom = (4 - row) * high;
-            b.QuadOut(At(left, bottom), At(left + pixel, bottom), At(left + pixel, bottom + high), At(left, bottom + high), V(0, 0.6f, middle), Palette.White);
+            b.QuadOut(At(left, bottom), At(left + pixel, bottom), At(left + pixel, bottom + high), At(left, bottom + high), V(0, 0.6f, middle), color);
         }
         b.SoftGlow = 0f;
     }
 
-    static void Wheel(MeshBuilder b, int side, float z)
+    void Wheel(MeshBuilder b, int side, float z)
     {
         const float width = 0.24f, outside = 0.935f;
         // The arch: a dark half disc that sticks out of the paint.
@@ -325,7 +343,7 @@ static class EstateCar
         float x0 = side * (outside - width), x1 = side * outside, y = WheelRadius;
         b.Cylinder(V(x0, y, z), V(x1 - side * 0.03f, y, z), WheelRadius, WheelRadius, 20, Palette.Tyre);
         b.Cylinder(V(x1 - side * 0.03f, y, z), V(x1, y, z), WheelRadius, WheelRadius * 0.9f, 20, Palette.Tyre);
-        b.Cylinder(V(x1, y, z), V(x1 + side * 0.004f, y, z), WheelRadius * 0.74f, WheelRadius * 0.74f, 20, Palette.Black);
+        b.Cylinder(V(x1, y, z), V(x1 + side * 0.004f, y, z), WheelRadius * 0.74f, WheelRadius * 0.74f, 20, VehiclePaint.BehindRim(Alloy));
         b.Cylinder(V(x1, y, z), V(x1 + side * 0.012f, y, z), WheelRadius * 0.17f, WheelRadius * 0.17f, 12, Alloy);
         for (int i = 0; i < 5; i++)
         {
@@ -377,7 +395,7 @@ static class EstateCar
             }
     }
 
-    static void Seats(MeshBuilder b)
+    void Seats(MeshBuilder b)
     {
         foreach (int side in Util.Sides)
         {
@@ -419,7 +437,7 @@ static class EstateCar
         }
     }
 
-    static void InnerMirror(MeshBuilder b, Vector3 center)
+    void InnerMirror(MeshBuilder b, Vector3 center)
     {
         const float w = BikeShape.InnerWidth, h = BikeShape.InnerHeight;
         b.Cylinder(center + V(0, 0.03f, -0.03f), center + V(0, 0.09f, -0.02f), 0.012f, 0.012f, 6, Trim);
@@ -431,7 +449,7 @@ static class EstateCar
     }
 
     /// <summary>Lies in the x-y plane with the driver at +Z.</summary>
-    static void SteeringWheel(MeshBuilder b)
+    void SteeringWheel(MeshBuilder b)
     {
         const float radius = 0.19f;
         const int parts = 24;

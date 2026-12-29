@@ -15,7 +15,7 @@ abstract class ShopItem
 
 enum BikeKind { Cc200, Cc600, Cc1000, Tank, Nussat, JetLag }
 
-/// <summary>What sort of vehicle it is. Only bikes do wheelies, only a tank has a cannon, and only a jet flies.</summary>
+/// <summary>What sort of vehicle it is. Only bikes do wheelies, only a tank has a cannon, and only a jet flies and throws suitcases.</summary>
 enum BikeClass { Bike, Car, Tank, Jet }
 
 /// <summary>What an engine sounds like.</summary>
@@ -35,10 +35,15 @@ sealed class BikeType : ShopItem
     public BikeClass Class { get; init; }
     public bool IsBike => Class == BikeClass.Bike;
     public bool HasCannon => Class == BikeClass.Tank;
+    /// <summary>The key for the wheelie and the left mouse button fire something.</summary>
+    public bool Shoots => Class is BikeClass.Tank or BikeClass.Jet;
     /// <summary>High above the road, where <see cref="Flight"/> replaces everything that has to do with wheels.</summary>
     public bool Flies => Class == BikeClass.Jet;
     /// <summary>How the shop calls it.</summary>
     public string Noun => Class.ToString().ToUpperInvariant();
+
+    /// <summary>Everything that can be painted. The first part is the body.</summary>
+    public required PaintJob[] Parts { get; init; }
 
     /// <summary>What the player should know about it, when riding for points and in free roam.</summary>
     public string PointsHint { get; init; } = "Points count double as long as you hold a wheelie.";
@@ -118,10 +123,11 @@ sealed class BikeType : ShopItem
         new()
         {
             Kind = BikeKind.Cc200, Id = "200cc", Name = "200 CC", Title = "THE BEGINNER BIKE",
-            Text = "Small, red and patient. Everybody starts on this one.",
+            Text = "Small, simple and patient. Everybody starts on this one.",
             TopSpeed = 69.5f, Power = 11f, Brakes = 15f,
             GearTop = [15f, 25f, 36f, 47f, 58f, 71f],
             Tone = new(1f, 0.7f, 1f),
+            Parts = BeginnerBike.Parts,
             Eye = new(0, 1.42f, 0.25f), Lamp = new(0, 0.95f, -0.83f), RearAxle = new(0, 0.33f, 0.7f),
             Pose =
             [
@@ -140,6 +146,7 @@ sealed class BikeType : ShopItem
             TopSpeed = 83.4f, Power = 13.5f, Brakes = 17f, Grip = 14f,
             GearTop = [21f, 33f, 45f, 57f, 70f, 85.5f],
             Tone = new(1.32f, 0.45f, 1.5f),
+            Parts = SportBikes.PartsOfSixHundred,
             Eye = new(0, 1.39f, 0.2f), Lamp = new(0, 0.9f, -0.93f), Pose = SportPose,
         },
         new()
@@ -150,6 +157,7 @@ sealed class BikeType : ShopItem
             TopSpeed = 111.2f, Power = 17f, Brakes = 20f, Grip = 15f,
             GearTop = [30f, 46f, 62f, 78f, 95f, 114f],
             Tone = new(1.14f, 0.95f, 1.8f),
+            Parts = SportBikes.PartsOfThousand,
             Eye = new(0, 1.39f, 0.2f), Lamp = new(0, 0.9f, -0.94f), Pose = SportPose,
         },
         new()
@@ -163,6 +171,7 @@ sealed class BikeType : ShopItem
             Curve = [(0f, 8.5f), (20f, 7.5f), (40f, 4.6f), (60f, 2.2f), (77.8f, 0.6f)],
             GearTop = [17f, 28f, 41f, 57f, 80f],
             Tone = new(0.55f, 1.5f, 1.1f),
+            Parts = PoliteTank.Parts,
             HalfWidth = 1.2f, HalfLength = 2.95f, Height = 2.05f, WheelX = 0.95f,
             // Tracks do not mind gravel.
             Grip = 11f, Downforce = 0.0007f, GravelDrag = 0f, Agility = 6.8f, Response = 3.6f, Roll = -0.05f, Stagger = 0.3f, ViewGrowth = 0.8f,
@@ -178,7 +187,7 @@ sealed class BikeType : ShopItem
         },
         new()
         {
-            Kind = BikeKind.Nussat, Class = BikeClass.Car, Id = "nussat", Name = "NUSSAT", Title = "THE RED ESTATE",
+            Kind = BikeKind.Nussat, Class = BikeClass.Car, Id = "nussat", Name = "NUSSAT", Title = "THE FAMILY ESTATE",
             Text = "Looks like a trip to the garden centre, goes 800 km/h. The last few hundred take patience and a free lane.",
             Price = 750_000,
             PointsHint = "A car needs a whole lane, and patience for the top speed.",
@@ -188,6 +197,7 @@ sealed class BikeType : ShopItem
             Curve = [(0f, 16f), (30f, 17f), (60f, 14.5f), (90f, 11f), (112f, 6.2f), (139f, 2.7f), (167f, 1.35f), (195f, 0.88f), (222.3f, 0.45f)],
             GearTop = [38f, 64f, 98f, 138f, 181f, 228f],
             Tone = new(0.86f, 1.05f, 1.35f),
+            Parts = EstateCar.Parts,
             HalfWidth = 0.92f, HalfLength = 2.36f, Height = 1.52f, WheelX = 0.78f,
             Grip = 14f, Downforce = 0.00104f, GravelDrag = 17f, Agility = 9.6f, Response = 5f, Roll = -0.07f, Stagger = 0.25f, ViewGrowth = 0.6f,
             Eye = new(-0.36f, 1.225f, -0.04f), Lamp = new(0.64f, 0.58f, -2.36f),
@@ -203,15 +213,16 @@ sealed class BikeType : ShopItem
         new()
         {
             Kind = BikeKind.JetLag, Class = BikeClass.Jet, Id = "jet", Name = "JET LAG", Title = "THE SLEEPY FIGHTER",
-            Text = "Flies above the road at Mach 2.7 and arrives before its own noise. Carries suitcases, no missiles.",
+            Text = "Flies above the road at Mach 2.7 and arrives before its own noise. Its suitcases find their way all by themselves.",
             Price = 2_000_000,
-            PointsHint = "Pass balloons and planes as closely as you can. The road is far below and cannot hurt you.",
-            FreeHint = "The traffic you choose is up in the air. The road far below always has some.",
+            PointsHint = $"Pass balloons and planes as closely as you can, or send them a suitcase. Every hit is worth {Score.HitPoints} points.",
+            FreeHint = "The traffic you choose is up in the air, and you can send it your suitcases. The road far below always has some.",
             // 3,333 km/h. Fast up to the sound barrier, which has to be broken first. After that the last bit takes patience.
             TopSpeed = 925.83f, FastSpeed = 480f, Brakes = 48f, Drag = 0.00001f, Worth = 0.15f, Closeness = 14f,
             Curve = [(125f, 26f), (250f, 21f), (300f, 13f), (343f, 8f), (372f, 14f), (500f, 12.5f), (620f, 8.2f), (740f, 4.6f), (840f, 2.4f), (925.83f, 0.8f)],
             GearTop = [930f],
             Tone = new(1.7f, 0.9f, 0.5f, 1f),
+            Parts = FighterJet.Parts,
             HalfWidth = 2.9f, HalfLength = 4.4f, Height = 3.2f, WheelX = 0.95f,
             GravelDrag = 0f, Agility = 95f, Response = 3.2f, Stagger = 0.25f, ViewGrowth = 0.75f,
             Eye = new(0, 2.5f, -1.26f), Lamp = new(0, 0.78f, -2.62f),
@@ -240,10 +251,11 @@ sealed class BikeType : ShopItem
 
     /// <summary>The highest speed at which a bend can still be followed, in m/s.</summary>
     /// <param name="curvature">See <see cref="Track.Curvature"/>.</param>
-    public float BendSpeed(float curvature)
+    /// <param name="better">See <see cref="Track.Grip"/>.</param>
+    public float BendSpeed(float curvature, float better = 1f)
     {
-        float rest = MathF.Abs(curvature) - Downforce;
-        return rest > 0f ? MathF.Min(MathF.Sqrt(Grip / rest), TopSpeed) : TopSpeed;
+        float rest = MathF.Abs(curvature) - Downforce * better;
+        return rest > 0f ? MathF.Min(MathF.Sqrt(Grip * better / rest), TopSpeed) : TopSpeed;
     }
 
     public static BikeType Of(BikeKind kind) => All[(int)kind];

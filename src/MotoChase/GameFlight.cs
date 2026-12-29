@@ -43,6 +43,8 @@ sealed partial class Game
         // Down there is always somebody, whatever the player has chosen for the sky.
         traffic.Reset(Track, Nobody(bike.S, bike.Speed));
         AirTraffic.Reset(bike, Track, Density);
+        Luggage.Reset();
+        noLock = 0f;
         roughPause = 1f;
         fasterThanMach2 = false;
     }
@@ -72,7 +74,9 @@ sealed partial class Game
         {
             HandleOvertakes();
             Announce(dt);
+            UseWeapon(controls, dt);
         }
+        Luggage.Update(bike.S, dt);
         world.Update(Track, bike.S, (float)(bike.S - before), dt);
         particles.Update(dt);
     }
@@ -131,7 +135,8 @@ sealed partial class Game
             crash!.Update(slow / steps);
             AirTraffic.Update(bike, Track, 0f, slow / steps);
         }
-        bool landed = crash!.RiderPosition.Y < 3f;
+        Luggage.Update(crash!.RiderS, slow);
+        bool landed = crash.RiderPosition.Y < 3f;
         traffic.Update(landed ? new Obstacle(crash.RiderS, crash.RiderPosition.X, crash.RiderSpeed) : Nobody(crash.RiderS, crash.RiderSpeed), 0.4f, slow);
         double s = bike.S - crash.WreckPosition.Z;
         if (crash.WreckHits)
@@ -181,6 +186,7 @@ sealed partial class Game
     void DrawFlightLights(double origin)
     {
         AirTraffic.DrawLights(renderer, origin, settings.Night);
+        Luggage.DrawLights(renderer, origin, settings.Night);
         if (Mode != Mode.Riding) return;
         Matrix4x4 place = BikeTransform();
         float white = settings.Night ? 0.35f : 1f, mach = Flight.Mach(bike.Speed);
@@ -219,7 +225,8 @@ sealed partial class Game
         foreach (Aircraft a in AirTraffic.Aircraft)
         {
             float ahead = (float)(a.S - origin) - a.HalfLength, closing = MathF.Max(40f, bike.Speed - a.Speed);
-            if (ahead < 60f || ahead / closing > seconds || a.Wrecked) continue;
+            // Whoever is a target has a frame of its own.
+            if (ahead < 60f || ahead / closing > seconds || a.Wrecked || a.Expecting || a == Luggage.Target) continue;
             Vector3 middle = renderer.Path.Place(new(a.X, a.Y, -(float)(a.S - origin)));
             if (Vector3.Dot(middle - camera.Position, view) < 20f) continue;
             Vector2 p = Raylib.GetWorldToScreenEx(middle, camera, width, height);
@@ -230,6 +237,7 @@ sealed partial class Game
             marks.Add(new(p, half, ahead, danger, Math.Clamp(((danger ? seconds : 2.4f) - ahead / closing) / 0.5f, 0f, 1f)));
         }
         hud.DrawMarks(marks);
+        DrawAim(camera, view, origin, width, height);
     }
 
     /// <summary>The cloud that surrounds a jet for a moment when it becomes faster than its own noise: a wide cone, open at the back.</summary>

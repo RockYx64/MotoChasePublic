@@ -14,6 +14,17 @@ static class SportBikes
     static readonly Color Green = new(132, 214, 44, 255), Graphite = new(102, 106, 122, 255), Violet = new(158, 84, 255, 255);
     static readonly Color Smoke = new(46, 58, 72, 150);
 
+    public static readonly PaintJob[] PartsOfSixHundred =
+    [
+        new(PaintPart.Primary, Green), new(PaintPart.Secondary, Carbon), new(PaintPart.Accent, White), new(PaintPart.Rims, Green, FollowsBody: true),
+        new(PaintPart.Frame, Carbon), new(PaintPart.Fork, Palette.Metal), new(PaintPart.Seat, Palette.Black),
+    ];
+    public static readonly PaintJob[] PartsOfThousand =
+    [
+        new(PaintPart.Primary, Graphite), new(PaintPart.Secondary, Carbon), new(PaintPart.Accent, Violet), new(PaintPart.Rims, Rim),
+        new(PaintPart.Frame, Aluminium), new(PaintPart.Fork, Gold), new(PaintPart.Seat, Palette.Black),
+    ];
+
     static readonly Vector3[][] TankSections =
     [
         [V(0, 0.985f, -0.43f), V(0.09f, 0.97f, -0.43f), V(0.165f, 0.89f, -0.42f), V(0.165f, 0.74f, -0.4f), V(0, 0.74f, -0.4f)],
@@ -39,8 +50,9 @@ static class SportBikes
     /// Does not copy any real model: a narrow black face with one band of light around it, small wings, a closed fairing
     /// with a black belly, an aluminium frame, a short tail that points up and a short silencer.
     /// </summary>
-    public static BikeShape Thousand()
+    public static BikeShape Thousand(VehiclePaint paint)
     {
+        Color primary = paint[PaintPart.Primary], secondary = paint[PaintPart.Secondary], accent = paint[PaintPart.Accent];
         Vector3[][] nose =
         [
             [V(0, 0.915f, -0.95f), V(0.055f, 0.91f, -0.945f), V(0.08f, 0.865f, -0.94f), V(0.055f, 0.8f, -0.905f), V(0, 0.79f, -0.9f)],
@@ -56,17 +68,17 @@ static class SportBikes
         });
         MeshBuilder body = shape.Body;
 
-        Chassis(body, Rim, Violet, Aluminium, Gold);
-        body.Shell(nose, (ring, corner) => ring == 0 && corner is 1 or 2 || ring == 1 && corner == 2 ? Carbon : corner == 3 ? Carbon : Graphite, Palette.Black, Carbon);
+        Chassis(body, paint, ring: accent);
+        body.Shell(nose, (ring, corner) => ring == 0 && corner is 1 or 2 || ring == 1 && corner == 2 ? secondary : corner == 3 ? secondary : primary, Palette.Black, secondary);
         // The edge between the black face and the shoulders.
-        Decal(body, nose, 1, 1, [new(0f, 0.02f), new(0.55f, 0.55f), new(0.55f, 1f), new(0f, 1f)], Carbon);
+        Decal(body, nose, 1, 1, [new(0f, 0.02f), new(0.55f, 0.55f), new(0.55f, 1f), new(0f, 1f)], secondary);
         foreach (int side in Util.Sides)
         {
             // Two small wings joined at their tips.
             Vector3 M(float x, float y, float z) => MeshBuilder.Mirror(V(x, y, z), side);
-            body.Blade(M(0.225f, 0.845f, -0.68f), M(0.345f, 0.8f, -0.66f), M(0.345f, 0.79f, -0.54f), M(0.235f, 0.835f, -0.53f), 0.012f, Carbon);
-            body.Blade(M(0.345f, 0.8f, -0.66f), M(0.335f, 0.71f, -0.62f), M(0.335f, 0.705f, -0.52f), M(0.345f, 0.79f, -0.54f), 0.012f, Violet);
-            body.Blade(M(0.335f, 0.71f, -0.62f), M(0.215f, 0.725f, -0.6f), M(0.225f, 0.72f, -0.5f), M(0.335f, 0.705f, -0.52f), 0.012f, Carbon);
+            body.Blade(M(0.225f, 0.845f, -0.68f), M(0.345f, 0.8f, -0.66f), M(0.345f, 0.79f, -0.54f), M(0.235f, 0.835f, -0.53f), 0.012f, secondary);
+            body.Blade(M(0.345f, 0.8f, -0.66f), M(0.335f, 0.71f, -0.62f), M(0.335f, 0.705f, -0.52f), M(0.345f, 0.79f, -0.54f), 0.012f, accent);
+            body.Blade(M(0.335f, 0.71f, -0.62f), M(0.215f, 0.725f, -0.6f), M(0.225f, 0.72f, -0.5f), M(0.335f, 0.705f, -0.52f), 0.012f, secondary);
         }
 
         Vector3[][] flank =
@@ -76,17 +88,17 @@ static class SportBikes
             [V(0, 0.79f, -0.12f), V(0.226f, 0.79f, -0.12f), V(0.246f, 0.59f, -0.04f), V(0.22f, 0.4f, 0.02f), V(0.11f, 0.225f, 0.05f), V(0, 0.22f, 0.05f)],
             [V(0, 0.68f, 0.02f), V(0.19f, 0.68f, 0.02f), V(0.212f, 0.54f, 0.13f), V(0.19f, 0.39f, 0.22f), V(0.1f, 0.245f, 0.27f), V(0, 0.24f, 0.27f)],
         ];
-        body.Shell(flank, (_, corner) => corner <= 2 ? Graphite : Carbon, Palette.Black, Carbon);
+        body.Shell(flank, (_, corner) => corner <= 2 ? primary : secondary, Palette.Black, secondary);
         // One wide band sweeps down and forward across the side.
-        Decal(body, flank, 2, 1, [new(0.24f, 0f), new(0.98f, 0f), new(0.8f, 1f), new(0.1f, 1f)], Violet);
-        Decal(body, flank, 2, 2, [new(0.1f, 0f), new(0.8f, 0f), new(0.56f, 1f), new(0f, 1f)], Violet);
+        Decal(body, flank, 2, 1, [new(0.24f, 0f), new(0.98f, 0f), new(0.8f, 1f), new(0.1f, 1f)], accent);
+        Decal(body, flank, 2, 2, [new(0.1f, 0f), new(0.8f, 0f), new(0.56f, 1f), new(0f, 1f)], accent);
         // Outlet for the hot air.
-        Decal(body, flank, 0, 1, [new(0.35f, 0.12f), new(0.86f, 0.2f), new(0.74f, 0.78f), new(0.22f, 0.7f)], Carbon);
-        Text(body, flank, 1, 2, "1000", 0.06f, 0.94f, 0.16f, 0.62f, White);
+        Decal(body, flank, 0, 1, [new(0.35f, 0.12f), new(0.86f, 0.2f), new(0.74f, 0.78f), new(0.22f, 0.7f)], secondary);
+        Text(body, flank, 1, 2, "1000", 0.06f, 0.94f, 0.16f, 0.62f, VehiclePaint.Readable(White, primary));
 
-        Tank(body, Graphite, Carbon);
-        Decal(body, TankSections, 0, 0, [new(0.1f, 0.5f), new(1f, 0.5f), new(1f, 0.8f), new(0.1f, 0.8f)], Violet);
-        Decal(body, TankSections, 1, 0, [new(0f, 0.5f), new(0.96f, 0.5f), new(0.96f, 0.8f), new(0f, 0.8f)], Violet);
+        Tank(body, paint);
+        Decal(body, TankSections, 0, 0, [new(0.1f, 0.5f), new(1f, 0.5f), new(1f, 0.8f), new(0.1f, 0.8f)], accent);
+        Decal(body, TankSections, 1, 0, [new(0f, 0.5f), new(0.96f, 0.5f), new(0.96f, 0.8f), new(0f, 0.8f)], accent);
 
         Vector3[][] tail =
         [
@@ -94,33 +106,34 @@ static class SportBikes
             [V(0, 0.98f, 0.62f), V(0.085f, 0.965f, 0.62f), V(0.125f, 0.91f, 0.62f), V(0.08f, 0.855f, 0.62f), V(0, 0.85f, 0.62f)],
             [V(0, 1.045f, 0.98f), V(0.035f, 1.04f, 0.98f), V(0.06f, 1.0f, 0.99f), V(0.035f, 0.965f, 0.96f), V(0, 0.96f, 0.96f)],
         ];
-        body.Shell(tail, (_, corner) => corner <= 1 ? Graphite : Carbon, Carbon, Carbon);
-        Decal(body, tail, 1, 1, [new(0.1f, 0.15f), new(0.9f, 0.15f), new(0.7f, 0.85f), new(0f, 0.85f)], Violet);
+        body.Shell(tail, (_, corner) => corner <= 1 ? primary : secondary, secondary, secondary);
+        Decal(body, tail, 1, 1, [new(0.1f, 0.15f), new(0.9f, 0.15f), new(0.7f, 0.85f), new(0f, 0.85f)], accent);
         RearLights(body, 0.97f, 1.0f, 0.045f);
         PlateHolder(body);
 
         body.Cylinder(V(0.15f, 0.28f, 0.12f), V(0.185f, 0.33f, 0.36f), 0.035f, 0.045f, 10, Titanium);
         body.Cylinder(V(0.185f, 0.33f, 0.36f), V(0.225f, 0.45f, 0.64f), 0.058f, 0.066f, 10, Titanium);
-        body.Cylinder(V(0.225f, 0.45f, 0.64f), V(0.232f, 0.472f, 0.69f), 0.068f, 0.056f, 10, Carbon);
+        body.Cylinder(V(0.225f, 0.45f, 0.64f), V(0.232f, 0.472f, 0.69f), 0.068f, 0.056f, 10, secondary);
         body.Cylinder(V(0.2315f, 0.471f, 0.688f), V(0.2325f, 0.474f, 0.694f), 0.036f, 0.036f, 10, Palette.Black);
 
         Screen(shape.Glass, 1.05f, -0.75f, 0.145f, 1.225f, -0.55f);
-        Cockpit(shape, Carbon);
+        Cockpit(shape, secondary);
         MeshBuilder bar = shape.Handlebar;
         bar.Transform = shape.DialFrame;
         bar.Box(V(0, 0, -0.012f), V(0.236f, 0.128f, 0.02f), Palette.Black);
         bar.Glow = true;
         bar.Box(V(0, 0, -0.001f), V(0.216f, 0.108f, 0.004f), new(20, 24, 34, 255));
         bar.Box(V(0, 0.041f, 0.0015f), V(0.2f, 0.017f, 0.002f), new(48, 56, 74, 255));
-        bar.Box(V(0, 0.029f, 0.002f), V(0.2f, 0.004f, 0.002f), Violet);
+        bar.Box(V(0, 0.029f, 0.002f), V(0.2f, 0.004f, 0.002f), accent);
         bar.Glow = false;
         bar.Transform = Matrix4x4.Identity;
         return shape;
     }
 
     /// <summary>Does not copy any real model: one wide lamp, half a fairing with the engine on show and a high silencer.</summary>
-    public static BikeShape SixHundred()
+    public static BikeShape SixHundred(VehiclePaint paint)
     {
+        Color primary = paint[PaintPart.Primary], secondary = paint[PaintPart.Secondary], accent = paint[PaintPart.Accent];
         Vector3[][] nose =
         [
             [V(0, 0.95f, -0.92f), V(0.1f, 0.945f, -0.91f), V(0.135f, 0.88f, -0.9f), V(0.09f, 0.79f, -0.87f), V(0, 0.77f, -0.86f)],
@@ -134,8 +147,8 @@ static class SportBikes
                 V(0, 0.88f, 0), color);
         });
         MeshBuilder body = shape.Body;
-        Chassis(body, Green, Carbon, Carbon, Palette.Metal);
-        body.Shell(nose, (ring, corner) => corner == 3 || (ring == 0 && corner == 2) ? Carbon : Green, Carbon, Carbon);
+        Chassis(body, paint, ring: secondary);
+        body.Shell(nose, (ring, corner) => corner == 3 || (ring == 0 && corner == 2) ? secondary : primary, secondary, secondary);
 
         Vector3[][] flank =
         [
@@ -143,20 +156,20 @@ static class SportBikes
             [V(0, 0.8f, -0.32f), V(0.24f, 0.8f, -0.32f), V(0.25f, 0.62f, -0.25f), V(0.19f, 0.45f, -0.2f), V(0, 0.44f, -0.2f)],
             [V(0, 0.76f, -0.1f), V(0.205f, 0.76f, -0.1f), V(0.215f, 0.65f, -0.06f), V(0.185f, 0.56f, -0.06f), V(0, 0.55f, -0.06f)],
         ];
-        body.Shell(flank, (_, corner) => corner == 3 ? Carbon : Green, Palette.Black, Carbon);
-        Decal(body, flank, 0, 1, [new(0.3f, 0.2f), new(1f, 0.12f), new(1f, 0.5f), new(0.2f, 0.75f)], Carbon);
-        Decal(body, flank, 1, 1, [new(0f, 0.12f), new(0.9f, 0.3f), new(0f, 0.5f)], Carbon);
-        Text(body, flank, 1, 2, "600", 0.04f, 0.62f, 0.1f, 0.72f, White);
+        body.Shell(flank, (_, corner) => corner == 3 ? secondary : primary, Palette.Black, secondary);
+        Decal(body, flank, 0, 1, [new(0.3f, 0.2f), new(1f, 0.12f), new(1f, 0.5f), new(0.2f, 0.75f)], secondary);
+        Decal(body, flank, 1, 1, [new(0f, 0.12f), new(0.9f, 0.3f), new(0f, 0.5f)], secondary);
+        Text(body, flank, 1, 2, "600", 0.04f, 0.62f, 0.1f, 0.72f, VehiclePaint.Readable(accent, primary));
 
         // Engine on show, with cooling fins and a belly pan.
         body.Box(V(0, 0.47f, 0.02f), V(0.34f, 0.3f, 0.42f), Palette.DarkMetal);
         for (int i = 0; i < 3; i++) body.Box(V(0, 0.45f + i * 0.055f, -0.02f), V(0.38f, 0.022f, 0.36f), Palette.Metal);
-        foreach (int side in Util.Sides) body.Cylinder(V(side * 0.17f, 0.44f, 0.1f), V(side * 0.205f, 0.44f, 0.1f), 0.085f, 0.075f, 12, Carbon);
-        body.Frustum(V(0, 0.23f, -0.02f), new(0.2f, 0.44f), new(0.3f, 0.56f), 0.1f, Green);
+        foreach (int side in Util.Sides) body.Cylinder(V(side * 0.17f, 0.44f, 0.1f), V(side * 0.205f, 0.44f, 0.1f), 0.085f, 0.075f, 12, secondary);
+        body.Frustum(V(0, 0.23f, -0.02f), new(0.2f, 0.44f), new(0.3f, 0.56f), 0.1f, primary);
 
-        Tank(body, Green, Carbon);
-        Decal(body, TankSections, 0, 0, [new(0.1f, 0f), new(1f, 0f), new(1f, 0.36f), new(0.1f, 0.36f)], White);
-        Decal(body, TankSections, 1, 0, [new(0f, 0f), new(0.96f, 0f), new(0.96f, 0.36f), new(0f, 0.36f)], White);
+        Tank(body, paint);
+        Decal(body, TankSections, 0, 0, [new(0.1f, 0f), new(1f, 0f), new(1f, 0.36f), new(0.1f, 0.36f)], accent);
+        Decal(body, TankSections, 1, 0, [new(0f, 0f), new(0.96f, 0f), new(0.96f, 0.36f), new(0f, 0.36f)], accent);
 
         Vector3[][] tail =
         [
@@ -164,8 +177,8 @@ static class SportBikes
             [V(0, 0.945f, 0.68f), V(0.1f, 0.93f, 0.68f), V(0.135f, 0.89f, 0.68f), V(0.09f, 0.835f, 0.66f), V(0, 0.83f, 0.66f)],
             [V(0, 0.99f, 0.96f), V(0.06f, 0.985f, 0.96f), V(0.085f, 0.95f, 0.97f), V(0.06f, 0.91f, 0.95f), V(0, 0.905f, 0.95f)],
         ];
-        body.Shell(tail, (_, corner) => corner <= 1 ? Green : Carbon, Carbon, Carbon);
-        Decal(body, tail, 1, 1, [new(0.1f, 0.2f), new(0.9f, 0.2f), new(0.75f, 0.8f), new(0f, 0.8f)], White);
+        body.Shell(tail, (_, corner) => corner <= 1 ? primary : secondary, secondary, secondary);
+        Decal(body, tail, 1, 1, [new(0.1f, 0.2f), new(0.9f, 0.2f), new(0.75f, 0.8f), new(0f, 0.8f)], accent);
         RearLights(body, 0.935f, 0.98f, 0.06f);
         PlateHolder(body);
 
@@ -174,14 +187,15 @@ static class SportBikes
         body.Cylinder(V(0.25f, 0.72f, 0.84f), V(0.2515f, 0.732f, 0.862f), 0.045f, 0.045f, 10, Palette.Black);
 
         Screen(shape.Glass, 1.05f, -0.71f, 0.165f, 1.2f, -0.55f);
-        Cockpit(shape, Carbon);
+        Cockpit(shape, secondary);
         shape.AddDial();
         return shape;
     }
 
     /// <summary>Wheels, brakes, fork, swingarm, frame and foot pegs, which both bikes have in common.</summary>
-    static void Chassis(MeshBuilder b, Color rim, Color ring, Color frame, Color fork)
+    static void Chassis(MeshBuilder b, VehiclePaint paint, Color ring)
     {
+        Color rim = paint[PaintPart.Rims], frame = paint[PaintPart.Frame], fork = paint[PaintPart.Fork];
         Wheel(b, FrontZ, 0.31f, 0.13f, rim, ring, 0.52f);
         Wheel(b, RearZ, 0.325f, 0.2f, rim, ring, 0.36f);
         foreach (int side in Util.Sides)
@@ -201,7 +215,7 @@ static class SportBikes
         {
             var (a0, b0) = Arc(i);
             var (a1, b1) = Arc(i + 1);
-            b.Blade(a0, b0, b1, a1, 0.012f, Carbon);
+            b.Blade(a0, b0, b1, a1, 0.012f, paint[PaintPart.Secondary]);
         }
         b.Box(V(0, 0.55f, -0.02f), V(0.3f, 0.36f, 0.42f), Palette.DarkMetal);
 
@@ -221,7 +235,7 @@ static class SportBikes
         b.Cylinder(V(-flat, y, z), V(flat, y, z), radius, radius, 22, Palette.Tyre, caps: false);
         b.Cylinder(V(flat, y, z), V(half, y, z), radius, radius * 0.88f, 22, Palette.Tyre);
         Across(radius * 0.74f, 0.003f, ring);
-        Across(radius * 0.69f, 0.005f, Palette.Black);
+        Across(radius * 0.69f, 0.005f, VehiclePaint.BehindRim(rim));
         for (int i = 0; i < 5; i++)
         {
             b.Transform = Matrix4x4.CreateRotationX(MathF.Tau * i / 5) * Matrix4x4.CreateTranslation(0, y, z);
@@ -236,9 +250,10 @@ static class SportBikes
             b.Cylinder(V(-half - sticksOut, y, z), V(half + sticksOut, y, z), r, r, 20, color);
     }
 
-    static void Tank(MeshBuilder b, Color paint, Color pad)
+    static void Tank(MeshBuilder b, VehiclePaint paint)
     {
-        b.Shell(TankSections, (ring, corner) => corner == 0 && ring == 2 ? pad : corner == 3 ? pad : paint, pad, pad);
+        Color primary = paint[PaintPart.Primary], pad = paint[PaintPart.Secondary], leather = paint[PaintPart.Seat];
+        b.Shell(TankSections, (ring, corner) => corner == 0 && ring == 2 ? pad : corner == 3 ? pad : primary, pad, pad);
         b.Cylinder(V(0, 1.03f, -0.17f), V(0, 1.056f, -0.17f), 0.045f, 0.04f, 12, pad);
         // Seat, a little higher at the back.
         Vector3[][] seat =
@@ -247,7 +262,7 @@ static class SportBikes
             [V(0, 0.85f, 0.26f), V(0.115f, 0.84f, 0.26f), V(0.14f, 0.79f, 0.26f), V(0, 0.75f, 0.26f)],
             [V(0, 0.885f, 0.43f), V(0.1f, 0.875f, 0.43f), V(0.135f, 0.81f, 0.43f), V(0, 0.76f, 0.43f)],
         ];
-        b.Shell(seat, (_, _) => Palette.Black, Palette.Black, Palette.Black);
+        b.Shell(seat, (_, _) => leather, leather, leather);
     }
 
     static void RearLights(MeshBuilder b, float y, float z, float halfWidth)

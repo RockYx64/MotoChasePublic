@@ -8,10 +8,21 @@ namespace MotoChase;
 /// rubber duck. It is not modelled on any real tank and carries no signs of any army. The rider stands in the hatch and
 /// steers with the handlebar of a bike, because that is what the rider knows.
 /// </summary>
-static class PoliteTank
+sealed class PoliteTank(VehiclePaint paint)
 {
-    static readonly Color Paint = new(116, 176, 92, 255), Dark = new(82, 136, 70, 255), Light = new(150, 204, 116, 255);
-    static readonly Color Track = new(52, 53, 62, 255), Link = new(84, 87, 98, 255), Hub = new(255, 176, 52, 255), Pupil = new(26, 28, 36, 255);
+    static readonly Color Green = new(116, 176, 92, 255), DarkGreen = new(82, 136, 70, 255), LightGreen = new(150, 204, 116, 255);
+    static readonly Color Rubber = new(52, 53, 62, 255), Pupil = new(26, 28, 36, 255);
+
+    public static readonly PaintJob[] Parts =
+    [
+        new(PaintPart.Primary, Green), new(PaintPart.Secondary, DarkGreen, FollowsBody: true), new(PaintPart.Accent, new(255, 176, 52, 255)),
+        new(PaintPart.Wheels, LightGreen, FollowsBody: true), new(PaintPart.Tracks, Rubber), new(PaintPart.Daisies, Palette.White), new(PaintPart.Duck, Palette.Yellow),
+    ];
+
+    Color Paint { get; } = paint[PaintPart.Primary];
+    Color Light { get; } = paint.Shade(PaintPart.Primary, LightGreen);
+    Color Dark { get; } = paint[PaintPart.Secondary];
+    Color Hub { get; } = paint[PaintPart.Accent];
 
     /// <summary>The middle of turret and hatch. Hull and barrel together are as long in front of the origin as behind it.</summary>
     const float TurretZ = 0.5f, HatchZ = 0.52f, TurretTop = 1.97f;
@@ -23,7 +34,9 @@ static class PoliteTank
 
     static Vector3 V(float x, float y, float z) => new(x, y, z);
 
-    public static BikeShape Create()
+    public static BikeShape Create(VehiclePaint paint) => new PoliteTank(paint).Build();
+
+    BikeShape Build()
     {
         Vector3 lamp = BikeType.Of(BikeKind.Tank).Lamp;
         var shape = new BikeShape
@@ -48,7 +61,7 @@ static class PoliteTank
         return shape;
     }
 
-    static void Hull(MeshBuilder b, Vector3 lamp)
+    void Hull(MeshBuilder b, Vector3 lamp)
     {
         const float wide = 0.98f;
         // Seen from the side: a steep nose, a flat top and a short tail. It reaches over the tracks above them.
@@ -77,11 +90,13 @@ static class PoliteTank
     }
 
     /// <summary>One track with its wheels, drawn as a flat loop with links all around.</summary>
-    static void Tracks(MeshBuilder b, int side)
+    void Tracks(MeshBuilder b, int side)
     {
         const float middle = (TrackInside + TrackOutside) / 2, width = TrackOutside - TrackInside;
+        Color track = paint[PaintPart.Tracks], link = paint.Shade(PaintPart.Tracks, new(84, 87, 98, 255));
+        Color wheel = paint[PaintPart.Wheels], edge = paint.Shade(PaintPart.Wheels, DarkGreen);
         Vector2[] loop = [new(-1.36f, 0.05f), new(2.2f, 0.05f), new(2.62f, 0.3f), new(2.76f, 0.6f), new(2.58f, 0.86f), new(2.2f, 0.95f), new(-1.3f, 0.95f), new(-1.62f, 0.82f), new(-1.74f, 0.58f), new(-1.66f, 0.3f)];
-        b.Plate(loop, side * TrackInside, side * (TrackOutside - 0.03f), Track);
+        b.Plate(loop, side * TrackInside, side * (TrackOutside - 0.03f), track);
         const float spacing = 0.17f;
         float rest = 0f;
         for (int i = 0; i < loop.Length; i++)
@@ -92,7 +107,7 @@ static class PoliteTank
             {
                 Vector2 p = from + way * at;
                 b.Transform = Matrix4x4.CreateRotationX(-MathF.Atan2(way.Y, way.X)) * Matrix4x4.CreateTranslation(side * middle, p.Y, p.X);
-                b.Box(Vector3.Zero, V(width, 0.07f, 0.09f), Link);
+                b.Box(Vector3.Zero, V(width, 0.07f, 0.09f), link);
             }
             rest = at - length;
         }
@@ -104,13 +119,13 @@ static class PoliteTank
 
         void Disc(float z, float y, float radius)
         {
-            b.Cylinder(V(side * 1.1f, y, z), V(side * (TrackOutside - 0.005f), y, z), radius, radius, 16, Dark);
-            b.Cylinder(V(side * 1.1f, y, z), V(side * TrackOutside, y, z), radius * 0.72f, radius * 0.72f, 14, Light);
+            b.Cylinder(V(side * 1.1f, y, z), V(side * (TrackOutside - 0.005f), y, z), radius, radius, 16, edge);
+            b.Cylinder(V(side * 1.1f, y, z), V(side * TrackOutside, y, z), radius * 0.72f, radius * 0.72f, 14, wheel);
             b.Cylinder(V(side * 1.1f, y, z), V(side * (TrackOutside + 0.02f), y, z), radius * 0.36f, radius * 0.3f, 10, Hub);
         }
     }
 
-    static void Turret(MeshBuilder b)
+    void Turret(MeshBuilder b)
     {
         const int segments = 14;
         Vector3 Axis(float y) => V(0, y, TurretZ);
@@ -144,22 +159,23 @@ static class PoliteTank
     }
 
     /// <summary>Painted onto the side of the turret.</summary>
-    static void Daisy(MeshBuilder b, int side, float y, float z, float radius)
+    void Daisy(MeshBuilder b, int side, float y, float z, float radius)
     {
         // The turret is round: this is where its surface is at this place.
         float dz = z - TurretZ, reach = Util.Lerp(0.92f, 0.98f, (y - 1.36f) / 0.26f), x = MathF.Sqrt(reach * reach - dz * dz);
         Matrix4x4 place = Matrix4x4.CreateRotationY(MathF.Atan2(side * x, dz)) * Matrix4x4.CreateTranslation(side * x, y, z);
+        Color petals = VehiclePaint.Readable(paint[PaintPart.Daisies], Paint);
         for (int i = 0; i < 7; i++)
         {
             b.Transform = Matrix4x4.CreateRotationZ(MathF.Tau * i / 7) * place;
-            b.Ellipsoid(V(0, radius * 0.62f, 0), new(radius * 0.24f, radius * 0.38f, 0.02f), 5, 8, Palette.White);
+            b.Ellipsoid(V(0, radius * 0.62f, 0), new(radius * 0.24f, radius * 0.38f, 0.02f), 5, 8, petals);
         }
         b.Transform = place;
         b.Ellipsoid(Vector3.Zero, new(radius * 0.3f, radius * 0.3f, 0.035f), 6, 10, Palette.Yellow);
         b.Transform = Matrix4x4.Identity;
     }
 
-    static void Barrel(MeshBuilder b)
+    void Barrel(MeshBuilder b)
     {
         Vector3 At(float t) => Vector3.Lerp(BarrelRoot, Muzzle, t);
         b.Cylinder(At(0f), At(0.36f), 0.15f, 0.14f, 14, Dark);
@@ -170,7 +186,7 @@ static class PoliteTank
         b.Cylinder(At(0.99f), At(1f), 0.115f, 0.115f, 14, Palette.Black);
     }
 
-    static void Controls(BikeShape shape)
+    void Controls(BikeShape shape)
     {
         MeshBuilder b = shape.Handlebar;
         b.Cylinder(V(-0.42f, 0.03f, 0.06f), V(0.42f, 0.03f, 0.06f), 0.014f, 0.014f, 8, Palette.Metal);
@@ -196,12 +212,13 @@ static class PoliteTank
     }
 
     /// <summary>Glued to the turret for good luck.</summary>
-    static void Duck(MeshBuilder b, Vector3 at)
+    void Duck(MeshBuilder b, Vector3 at)
     {
-        b.Ellipsoid(at + V(0, 0.07f, 0), new(0.1f, 0.08f, 0.13f), 7, 10, Palette.Yellow);
-        b.Ellipsoid(at + V(0, 0.18f, -0.07f), new(0.07f, 0.07f, 0.07f), 7, 10, Palette.Yellow);
+        Color duck = paint[PaintPart.Duck];
+        b.Ellipsoid(at + V(0, 0.07f, 0), new(0.1f, 0.08f, 0.13f), 7, 10, duck);
+        b.Ellipsoid(at + V(0, 0.18f, -0.07f), new(0.07f, 0.07f, 0.07f), 7, 10, duck);
         b.Ellipsoid(at + V(0, 0.165f, -0.145f), new(0.045f, 0.015f, 0.035f), 5, 8, Palette.Orange);
-        b.Ellipsoid(at + V(0, 0.1f, 0.12f), new(0.04f, 0.03f, 0.05f), 5, 7, Palette.Yellow);
-        foreach (int side in Util.Sides) b.Ellipsoid(at + V(side * 0.035f, 0.2f, -0.125f), new(0.013f, 0.016f, 0.011f), 4, 6, Palette.Black);
+        b.Ellipsoid(at + V(0, 0.1f, 0.12f), new(0.04f, 0.03f, 0.05f), 5, 7, duck);
+        foreach (int side in Util.Sides) b.Ellipsoid(at + V(side * 0.035f, 0.2f, -0.125f), new(0.013f, 0.016f, 0.011f), 4, 6, VehiclePaint.Readable(Palette.Black, duck));
     }
 }

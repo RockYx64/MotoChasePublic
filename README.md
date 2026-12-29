@@ -13,7 +13,7 @@ Before each ride you choose how, where and when:
 
 Bends have to be steered: if you only hold the gas, you run wide, first into the next lane and then into the guard rail. Tight bends also need the brakes. A sign on the screen warns you when you are too fast for the next one.
 
-The points you earn can be spent in the **garage**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), a sleepy fighter jet that flies above the road at up to Mach 2.7 and only meets balloons, planes and the odd flying pig, and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Under **Rider** you can change the build and the colours of your rider for free.
+The points you earn can be spent in the **garage**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), a sleepy fighter jet that flies above the road at up to Mach 2.7 and fires its suitcases at balloons, planes and the odd flying pig, and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Every vehicle you own can be painted for free, part by part, and under **Rider** you can change the build and the colours of your rider.
 
 ## Download
 
@@ -29,7 +29,7 @@ Windows may show "Windows protected your PC" because the game is new and not sig
 | S / Down | Brake |
 | A, D / Left, Right | Lean or steer, also through every bend |
 | Left Ctrl (hold) | On a bike: wheelie. All points count double while the front wheel is up |
-| Left Ctrl or left mouse button | In the tank: fire |
+| Left Ctrl or left mouse button | In the tank: fire. In the jet: keep somebody in the circle for about a second until it says LOCKED, then fire |
 | E / Q | Shift up / down, if the gearbox is set to manual. In the jet: climb / dive |
 | F | Headlight on or off. Whenever it comes on, the car in front makes room |
 | V | First or third person, at any time during a ride |

@@ -53,6 +53,10 @@ sealed record Track
     /// nobody can simply drive past everybody there.
     /// </summary>
     public float ShoulderX { get; init; } = float.MaxValue;
+    /// <summary>How much better the tyres hold in the bends of this road than elsewhere.</summary>
+    public float Grip { get; init; } = 1f;
+    /// <summary>How kind the bends are to whoever steers late, lets go too early or comes in too fast, from 0 to 1.</summary>
+    public float Mercy { get; init; }
     /// <summary>How tight the curves are along the road: one divided by the radius in metres, positive to the right.</summary>
     public required Func<double, float> Curves { get; init; }
     /// <summary>Bends that are tighter than this have signs with arrows on the outside.</summary>
@@ -187,11 +191,13 @@ sealed record Track
         SpawnAhead = 1200f,
         SpawnBehind = 520f,
         SlowSpeed = 9.5f,
-        EscapeSpeed = 14f,
+        EscapeSpeed = 16f,
         MinPassSpeed = 16f,
         StartLane = 1,
         CutsCorners = true,
         GravelX = 4f,
+        Grip = 2.1f,
+        Mercy = 1f,
         Curves = MountainRoad.Curvature,
         Hills = MountainRoad.Slope,
         Heading = MountainRoad.Heading,

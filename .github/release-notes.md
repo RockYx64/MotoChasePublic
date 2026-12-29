@@ -1,13 +1,12 @@
-Fly a fighter jet, climb a mountain, and steer: from now on, bends are real.
+Paint your vehicles, fire suitcases from the jet, and get around the hairpins without the guard rail.
 
 ## What's new
 
-- **JET LAG:** a sleepy fighter jet that flies above the roads, for 2,000,000 points. It breaks the sound barrier and goes on to Mach 2.7. There is no road traffic up there, but there are hot air balloons, airliners and a few things that should not be able to fly. Climb and dive with E and Q.
-- **Mountain pass:** a new road up a mountain that never ends, free for everybody. Hairpins, viaducts, a bridge that loops over its own road, a tunnel, snow at the top and oncoming traffic that counts double.
-- **Bends have to be steered:** if you only hold the gas, you run wide and end up in the guard rail. Tight bends also need the brakes. The camera looks and leans into the bend, and a sign warns you when you are too fast.
-- **New menu:** it now fills the whole window. The shop is a garage with a turntable, and you choose mode, road, time of day, traffic and vehicle on one page.
+- **Paint:** every vehicle you own can have its own colours, part by part and for free. Open the garage, choose your vehicle and click the **PAINT** button at the bottom right.
+- **The jet can shoot:** keep an aircraft in the circle for about a second until it says LOCKED, then press Left Ctrl or the left mouse button. A suitcase with a rocket does the rest. Everybody comes down safely.
+- **Mountain pass:** the hairpins are much more forgiving, with every vehicle. The tyres hold better, and if you steer a little late or come in too fast, you lose speed instead of sliding into the guard rail. You still have to steer. The highway and the country road ride exactly as before.
 
-Your points, purchases, high scores and settings are kept. The roads have new bends, so your old high scores may be harder to beat.
+Your points, purchases, high scores and settings are kept.
 
 ## Download
 
@@ -16,7 +15,7 @@ Your points, purchases, high scores and settings are kept. The roads have new be
 
 You need 64-bit Windows. Nothing has to be installed.
 
-Windows may show "Windows protected your PC" on the first start. This doesn't mean that something was found: Windows shows it for new programs without a paid signature. If you downloaded the game from this page, click **More info**, then **Run anyway**. The message comes back with every new version, because Windows doesn't know the new file yet.
+Windows may show "Windows protected your PC" on the first start. This doesn't mean that something was found: Windows shows it for new programs without a paid signature. If you downloaded the game from this page, click **More info**, then **Run anyway**. The message comes back with every new version, because Windows doesn't know the new file yet. If there is no **Run anyway** button, Smart App Control is on. It blocks every unsigned program that Windows doesn't know, so this download can't be started on that PC.
 
 ## Controls
 
@@ -24,8 +23,8 @@ Windows may show "Windows protected your PC" on the first start. This doesn't me
 |---|---|
 | W / S | Gas / brake |
 | A / D | Lean, steer, also through every bend |
-| Left Ctrl | On a bike: hold for a wheelie, double points. In the tank: fire |
-| Left mouse button | Fire in the tank |
+| Left Ctrl | On a bike: hold for a wheelie, double points. In the tank and the jet: fire |
+| Left mouse button | Fire in the tank and the jet |
 | E / Q | Shift up / down (manual gearbox). In the jet: climb / dive |
 | F | Headlight on or off, flash the car in front |
 | V | First or third person |

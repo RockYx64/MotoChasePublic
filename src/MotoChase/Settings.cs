@@ -6,8 +6,8 @@ using Raylib_cs;
 namespace MotoChase;
 
 /// <summary>
-/// What the keys do. The names are also what settings.txt calls them, so they stay as they are. In a tank the wheelie key
-/// fires the cannon.
+/// What the keys do. The names are also what settings.txt calls them, so they stay as they are. The wheelie key
+/// also fires: the cannon of the tank and the suitcases of the jet.
 /// </summary>
 enum GameAction { Gas, Brake, LeanLeft, LeanRight, GearUp, GearDown, Wheelie, Light, View, Ride, Pause, Fullscreen, Mute }
 

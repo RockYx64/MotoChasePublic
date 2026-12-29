@@ -37,15 +37,19 @@ sealed class AircraftType : VehicleType
     /// <summary>Light one can see through, such as the beam of a flying saucer.</summary>
     public Mesh? Beam;
     public float FistScale = 4f;
+    /// <summary>What is left after a suitcase has hit it, and what those who sat in it have to say about that.</summary>
+    public required AirRest[] Rests;
+    public required string[] Farewells;
 
     /// <summary>From its middle to the highest or lowest part.</summary>
-    public float Reach => Parts.Max(p => MathF.Abs(p.Center.Y) + p.Half.Y + p.Radius);
+    public float Reach => reach > 0f ? reach : reach = Parts.Max(p => MathF.Abs(p.Center.Y) + p.Half.Y + p.Radius);
+    float reach;
 }
 
 enum Movement { None, Propeller, Wings, Ring }
 
 /// <summary>Everything that is up there apart from the jet. All airlines are invented and hopefully stay so.</summary>
-static class AirModels
+static partial class AirModels
 {
     static readonly Color Skin = new(250, 198, 158, 255), Basket = new(178, 126, 78, 255), Rope = new(120, 96, 74, 255), Pig = new(248, 164, 178, 255),
         PigDark = new(232, 130, 150, 255);
@@ -135,12 +139,7 @@ static class AirModels
                 }
             (b.Glow, b.SoftGlow) = (false, 0f);
 
-            foreach (int x in Util.Sides)
-                foreach (int z in Util.Sides) b.Cylinder(V(x * 1.25f, -16.2f, z * 1.25f), V(x * 2.4f, -12.2f, z * 2.4f), 0.09f, 0.09f, 5, Rope, caps: false);
-            b.Frustum(V(0, -18.6f, 0), new(2.6f, 2.6f), new(3.1f, 3.1f), 2.4f, Basket, new(110, 76, 50, 255));
-            b.Box(V(0, -16.2f, 0), V(3.4f, 0.4f, 3.4f), new(140, 94, 58, 255));
-            Person(b, V(-0.7f, -15.9f, 0.3f), Palette.Red, 1.35f);
-            Person(b, V(0.75f, -15.9f, -0.3f), new(66, 150, 236, 255), 1.25f);
+            BasketForTwo(b);
             b.Glow = true;
             b.Cylinder(V(0, -13.6f, 0), V(0, -10.4f, 0), 0.75f, 0.1f, 7, new(255, 190, 80, 255), caps: false);
             b.Glow = false;
@@ -153,8 +152,20 @@ static class AirModels
             Quip = "Hot air was no match for hot steel.",
             Parts = [new(V(0, 3.4f, 0), Vector3.Zero, 12.4f), new(V(0, -7f, 0), Vector3.Zero, 6.5f), new(V(0, -17f, 0), new(1f, 1f, 1f), 0.6f)],
             Lamps = [new(V(0, -11f, 0), new(255, 170, 70, 255), 0.75f)],
+            Rests = BalloonRests(), Farewells = BalloonFarewells,
             Cruise = (2f, 7f), Band = (62f, 205f), Sway = new(3f, 3.5f), SwayTime = 9f, Share = 1f,
         };
+    }
+
+    /// <summary>What hangs below a balloon.</summary>
+    static void BasketForTwo(MeshBuilder b)
+    {
+        foreach (int x in Util.Sides)
+            foreach (int z in Util.Sides) b.Cylinder(V(x * 1.25f, -16.2f, z * 1.25f), V(x * 2.4f, -12.2f, z * 2.4f), 0.09f, 0.09f, 5, Rope, caps: false);
+        b.Frustum(V(0, -18.6f, 0), new(2.6f, 2.6f), new(3.1f, 3.1f), 2.4f, Basket, new(110, 76, 50, 255));
+        b.Box(V(0, -16.2f, 0), V(3.4f, 0.4f, 3.4f), new(140, 94, 58, 255));
+        Person(b, V(-0.7f, -15.9f, 0.3f), Palette.Red, 1.35f);
+        Person(b, V(0.75f, -15.9f, -0.3f), new(66, 150, 236, 255), 1.25f);
     }
 
     /// <summary>Somebody from the chest upwards.</summary>
@@ -252,6 +263,7 @@ static class AirModels
                 new(V(-20.8f, 3f, 7.4f), RedLamp, 0.5f), new(V(20.8f, 3f, 7.4f), GreenLamp, 0.5f), new(V(0, 1.9f, 21.4f), WhiteLamp, 0.6f),
                 new(V(0, 3.4f, 0), RedLamp, 0.8f, Blinks: true), new(V(0, -3.2f, -8f), WhiteLamp, 0.9f, Blinks: true),
             ],
+            Rests = AirlinerRests(), Farewells = AirlinerFarewells,
             Cruise = (88f, 108f), Band = (95f, 215f), Sway = new(2f, 1.5f), SwayTime = 7f, Share = 0.55f, Oncoming = true,
         };
     }
@@ -352,6 +364,7 @@ static class AirModels
                 new(V(0, 3.9f, banner), new(255, 220, 150, 255), 0.5f),
             ],
             Moving = propeller, Moves = Movement.Propeller, MovingPlaces = [V(0, 0.05f, -5.5f)],
+            Rests = BannerRests(), Farewells = BannerFarewells,
             Cruise = (48f, 66f), Band = (58f, 200f), Sway = new(10f, 4f), SwayTime = 7.5f, Share = 0.7f, Oncoming = true,
         };
     }
@@ -410,6 +423,7 @@ static class AirModels
             // Lights of a bicycle, as the law demands.
             Lamps = [new(V(0, 1.2f, 7.8f), RedLamp, 0.7f), new(V(0, 4.6f, -6f), WhiteLamp, 0.6f)],
             Moving = wing, Moves = Movement.Wings, MovingPlaces = [V(3.4f, 1.8f, -0.4f)],
+            Rests = PigRests(day), Farewells = PigFarewells,
             Cruise = (18f, 30f), Band = (58f, 170f), Sway = new(6f, 7f), SwayTime = 5f, Share = 0.24f,
         };
     }
@@ -481,6 +495,7 @@ static class AirModels
             Parts = [new(V(0, 0, 0), new(8.6f, 0.4f, 8.6f), 1.9f), new(V(0, 4.4f, 0), Vector3.Zero, 3.4f), new(V(0, -13.5f, 0), new(0.6f, 0.2f, 2f), 1.7f)],
             Lamps = [new(V(0, -3f, 0), new(170, 255, 150, 255), 0.9f), new(V(0, 7.8f, 0), new(255, 120, 220, 255), 0.6f, Blinks: true)],
             Moving = ring, Moves = Movement.Ring, MovingPlaces = [Vector3.Zero], Beam = beam,
+            Rests = SaucerRests(), Farewells = SaucerFarewells,
             Cruise = (10f, 40f), Band = (85f, 200f), Sway = new(14f, 5f), SwayTime = 4.5f, Share = 0.22f,
         };
     }
@@ -518,25 +533,7 @@ static class AirModels
             new(180, 120, 240, 255)];
         var (day, night) = Paint(sofas.Length, (b, paint, dark) =>
         {
-            Color sofa = sofas[paint], dim = Util.Mix(sofa, Palette.Black, 0.2f), light = Util.Mix(sofa, Palette.White, 0.14f);
-            // The seat looks back, so everybody behind can see who is sitting on it.
-            b.Box(V(0, -9.6f, 0), V(8f, 1.1f, 3.4f), dim);
-            foreach (int side in Util.Sides)
-            {
-                b.Box(V(side * 1.75f, -8.75f, 0.25f), V(3.3f, 0.75f, 2.9f), light);
-                b.Box(V(side * 3.8f, -8.5f, 0.1f), V(1f, 2f, 3.6f), sofa);
-                b.Cylinder(V(side * 3.8f, -7.5f, 1.9f), V(side * 3.8f, -7.5f, -1.7f), 0.55f, 0.55f, 10, sofa);
-            }
-            b.Box(V(0, -7.5f, -1.4f), V(8f, 3.6f, 0.9f), sofa);
-            Person(b, V(-1.6f, -7.2f, 0f), new(120, 96, 196, 255), 1.7f);
-            foreach (int side in Util.Sides) b.Cylinder(V(-1.6f + side * 0.35f, -8.1f, 0.4f), V(-1.6f + side * 0.35f, -9.4f, 1.9f), 0.3f, 0.26f, 8,
-                new(66, 84, 130, 255));
-            // The cat has not noticed anything.
-            Color cat = new(255, 160, 70, 255);
-            b.Ellipsoid(V(1.8f, -7.95f, 0.3f), new(1.1f, 0.55f, 0.8f), 7, 12, cat);
-            b.Ellipsoid(V(1.05f, -7.75f, 0.9f), new(0.48f, 0.42f, 0.42f), 6, 10, cat);
-            foreach (int side in Util.Sides) b.Cylinder(V(1.05f + side * 0.26f, -7.45f, 0.85f), V(1.05f + side * 0.32f, -7.05f, 0.85f), 0.16f, 0.02f, 4, cat);
-            b.Cylinder(V(2.7f, -8f, 0.7f), V(1.7f, -8.1f, 1.3f), 0.17f, 0.14f, 6, new(236, 130, 50, 255));
+            SofaWithCat(b, sofas[paint]);
             for (int i = 0; i < 26; i++)
             {
                 float y = Util.Lerp(-1f, 8.2f, Util.Hash01(i, 1)), wide = 5.4f * MathF.Sqrt(MathF.Max(0.1f, 1f - MathF.Pow((y - 3.2f) / 6f, 2f)));
@@ -557,7 +554,31 @@ static class AirModels
             Quip = "The cat did not even wake up.",
             Parts = [new(V(0, 3.4f, 0), new(0.4f, 1.4f, 0.4f), 5.2f), new(V(0, -7.9f, 0), new(3.9f, 1.9f, 1.5f), 0.3f)],
             Lamps = [new(V(0, 3.4f, 0), new(255, 190, 120, 255), 0.7f)],
+            Rests = SofaRests(sofas, party), Farewells = SofaFarewells,
             Cruise = (2f, 8f), Band = (60f, 195f), Sway = new(4f, 5f), SwayTime = 7f, Share = 0.22f,
         };
+    }
+
+    static void SofaWithCat(MeshBuilder b, Color sofa)
+    {
+        Color dim = Util.Mix(sofa, Palette.Black, 0.2f), light = Util.Mix(sofa, Palette.White, 0.14f);
+        // The seat looks back, so everybody behind can see who is sitting on it.
+        b.Box(V(0, -9.6f, 0), V(8f, 1.1f, 3.4f), dim);
+        foreach (int side in Util.Sides)
+        {
+            b.Box(V(side * 1.75f, -8.75f, 0.25f), V(3.3f, 0.75f, 2.9f), light);
+            b.Box(V(side * 3.8f, -8.5f, 0.1f), V(1f, 2f, 3.6f), sofa);
+            b.Cylinder(V(side * 3.8f, -7.5f, 1.9f), V(side * 3.8f, -7.5f, -1.7f), 0.55f, 0.55f, 10, sofa);
+        }
+        b.Box(V(0, -7.5f, -1.4f), V(8f, 3.6f, 0.9f), sofa);
+        Person(b, V(-1.6f, -7.2f, 0f), new(120, 96, 196, 255), 1.7f);
+        foreach (int side in Util.Sides) b.Cylinder(V(-1.6f + side * 0.35f, -8.1f, 0.4f), V(-1.6f + side * 0.35f, -9.4f, 1.9f), 0.3f, 0.26f, 8,
+            new(66, 84, 130, 255));
+        // The cat has not noticed anything.
+        Color cat = new(255, 160, 70, 255);
+        b.Ellipsoid(V(1.8f, -7.95f, 0.3f), new(1.1f, 0.55f, 0.8f), 7, 12, cat);
+        b.Ellipsoid(V(1.05f, -7.75f, 0.9f), new(0.48f, 0.42f, 0.42f), 6, 10, cat);
+        foreach (int side in Util.Sides) b.Cylinder(V(1.05f + side * 0.26f, -7.45f, 0.85f), V(1.05f + side * 0.32f, -7.05f, 0.85f), 0.16f, 0.02f, 4, cat);
+        b.Cylinder(V(2.7f, -8f, 0.7f), V(1.7f, -8.1f, 1.3f), 0.17f, 0.14f, 6, new(236, 130, 50, 255));
     }
 }

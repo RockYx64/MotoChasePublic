@@ -71,7 +71,7 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
     {
         get
         {
-            float left = Edge + 70f, bottom = tab switch { Tab.Home => HomeKeysY - 40f, Tab.Garage => CardsY - 30f, _ => ButtonY - 10f };
+            float left = Edge + 70f, bottom = tab switch { Tab.Home => HomeKeysY - 40f, Tab.Garage when !painting => CardsY - 30f, _ => ButtonY - 10f };
             return new(left, HeaderLine + 24, Right - left + 20f, bottom - HeaderLine - 24);
         }
     }
@@ -80,9 +80,10 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
     float Right => ui.Width - Left;
     float PageWidth => Right - Left;
     /// <summary>The part on the left with everything to read and to choose. The rest belongs to the showroom.</summary>
-    float Column => tab == Tab.Garage ? Math.Clamp(PageWidth * 0.32f, 400f, 500f) : Math.Clamp(PageWidth * 0.4f, 540f, 620f);
+    float Column => painting ? Math.Clamp(PageWidth * 0.42f, 560f, 640f)
+        : tab == Tab.Garage ? Math.Clamp(PageWidth * 0.32f, 400f, 500f) : Math.Clamp(PageWidth * 0.4f, 540f, 620f);
     /// <summary>The middle of the white line between the two.</summary>
-    float Edge => Left + Column + (tab == Tab.Garage ? 66f : 74f);
+    float Edge => Left + Column + (tab == Tab.Garage && !painting ? 66f : 74f);
     /// <summary>At the bottom, but never far away from the rest in very tall windows.</summary>
     float ButtonY => MathF.Min(ui.Height - 104, 1000);
 
@@ -110,6 +111,11 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
     /// <summary>One step back. Returns false if there was nothing to go back to.</summary>
     public bool Back()
     {
+        if (painting)
+        {
+            StopPainting();
+            return true;
+        }
         if (backToRide)
         {
             ChooseRide();
@@ -138,18 +144,19 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
         Begin(frame);
         bool paused = ride != null;
         if (ChoosingRide || tab == Tab.Settings) Backdrop(paused);
-        else Panel(Edge, tab == Tab.Garage ? CardsY - 24f : ui.Height, paused);
+        else Panel(Edge, tab == Tab.Garage && !painting ? CardsY - 24f : ui.Height, paused);
         Header(paused);
         var command = ChoosingRide ? RidePage() : tab switch
         {
-            Tab.Garage => GaragePage(),
+            Tab.Garage => painting ? PaintPage() : GaragePage(),
             Tab.Rider => RiderPage(),
             Tab.Settings => SettingsPage(paused),
             _ => paused ? PausePage(ride!) : HomePage(),
         };
         ui.Text("v" + Version + (settings.DeveloperMode ? "   DEVELOPER MODE" : ""), Left - 10, ButtonY + 84, 15, Ui.Grey, spacing: 1);
         End();
-        if (next is Tab chosen) Show(chosen);
+        if (next == tab) StopPainting();
+        else if (next is Tab chosen) Show(chosen);
         next = null;
         return command;
     }
@@ -202,7 +209,8 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
         {
             float w = Width(t);
             Touch touch = Widget(x - gap / 2, middle - 30, w + gap, 60, Group.Tabs, tab == t);
-            if ((touch.Used || touch.Arrived) && tab != t) next = t;
+            // The tab of the garage also leads out of the paint shop.
+            if (tab == t ? touch.Used && painting : touch.Used || touch.Arrived) next = t;
             ui.Fast(Name(t), x + 4, middle, size, tab == t ? Ui.White : touch.Selected ? Ui.Light : Ui.Grey, spacing: 1f);
             if (tab == t) ui.Slab(x, HeaderLine - 3, w, touch.Selected ? 9 : 5, Ui.White);
             else if (touch.Selected) ui.Slab(x, HeaderLine - 1, w, 2, Ui.Light);
@@ -295,7 +303,8 @@ sealed partial class Menu(Ui ui, Settings settings, Garage garage)
         y += 38;
         foreach (var (name, text) in garage.Bike.Flies ?
         [
-            ("GET CLOSE", garage.Bike.PointsHint),
+            ("GET CLOSE", "Pass balloons and planes as closely as you can. The road is far below and cannot hurt you."),
+            ("AIM AND FIRE", $"Keep somebody in the circle until the frame says LOCKED, then fire. The suitcase finds its way and earns {Score.HitPoints} points."),
             ("DON'T TOUCH", "Every close pass raises your combo, up to x10. A scrape costs the combo, a hard hit ends the run."),
             ("USE THE SKY", "Height is also a way out. At the edges of the sky the air gets rough and slows you down."),
         ] : ((string, string)[])

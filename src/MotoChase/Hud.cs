@@ -260,7 +260,7 @@ sealed partial class Hud(Ui ui, Settings settings)
         }
         else if (settings.ManualGears) more.Add(("Shift", [.. Keys(GameAction.GearDown), .. Keys(GameAction.GearUp)]));
         if (type.IsBike) more.Add(("Wheelie", Keys(GameAction.Wheelie)));
-        if (type.HasCannon) more.Add(("Fire", [.. Keys(GameAction.Wheelie), "CLICK"]));
+        if (type.Shoots) more.Add(("Fire", [.. Keys(GameAction.Wheelie), "CLICK"]));
         more.Add(("Light", Keys(GameAction.Light)));
         more.Add((settings.ThirdPerson ? "First person" : "Third person", Keys(GameAction.View)));
         Row(top + 66f, [.. more]);

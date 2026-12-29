@@ -1,67 +1,93 @@
 # "Windows protected your PC"
 
-Windows shows this SmartScreen message when somebody starts a freshly downloaded `MotoChase.exe`. **It is not fixed.** No change to the code or the build can remove it. Only the Microsoft Store does so reliably. A paid signature helps over time, but not immediately and not for certain.
+Windows shows this SmartScreen message when somebody starts a freshly downloaded `MotoChase.exe`. **It is still there, and no change to the code or the build can remove it.** It doesn't mean that something was found, only that Windows doesn't know the file yet.
 
-Prices and rules are from December 2026. Check them again before you pay for anything.
+- **To get rid of it for everybody, put the game into the Microsoft Store.** This is free and works from the first download. Everything in this repo is prepared, but only you can open the account.
+- **For players who use a terminal, winget is a good second way.** It is free too and needs no ID.
+- **Don't buy a signature for this.** The message would stay until many people have downloaded the signed game.
 
-## What was tried
+The download from GitHub keeps the message in both cases, so link to the Store first.
 
-Version 0.2.0 turned off compression, added an icon and publisher details, and made the ZIP a normal folder that unpacks nothing at startup. Trimming stayed off.
+Rules and prices are from December 2026. Check them again before you pay for anything.
 
-That was aimed at **antivirus programs**, which look at what is inside a file. G DATA had reported a trimmed build as a virus. Keep these settings.
+## Way 1: Microsoft Store
 
-SmartScreen asks a different question: is this file, or whoever signed it, already known? A harmless but unknown file still gets the message.
+- **Cost:** nothing.
+- **Duration:** about an hour or two of your time. The ID check can take up to 5 business days if a person has to look at it, the check of the game up to 3.
+- **Public:** the publisher name you choose, the game, its pictures and its texts. Use a name like RockYx64 that doesn't sound like a company. Microsoft learns your real name from the ID. It doesn't say clearly what else private publishers in the EU have to show, so look at **Account settings > Legal info** before you publish.
 
-## Why it appears for every version
+1. Open <https://storedeveloper.microsoft.com> and choose **Get started for free**, then **Individual developer**. Sign in with a personal Microsoft account. Have your ID card or passport and your phone ready, because you have to take a picture of the ID and of yourself.
+2. Open <https://aka.ms/submitwindowsapp> and choose **New product > MSIX or PWA game**. Reserve the name **MotoChase**. If it is taken, choose another one and change both `DisplayName` entries in [AppxManifest.xml](../packaging/store/AppxManifest.xml).
+3. In the new product, open **Product management > Product identity**. Copy three values into the public repo on GitHub, under **Settings > Secrets and variables > Actions > Variables > New repository variable**. Copy them exactly, they are not secret:
+
+   | Variable | Value from Partner Center |
+   |---|---|
+   | `STORE_IDENTITY_NAME` | Package/Identity/Name |
+   | `STORE_PUBLISHER` | Package/Identity/Publisher, starts with `CN=` |
+   | `STORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
+
+4. On GitHub, open **Actions > Store package** and click **Run workflow**. When it is done, download the `.msix` file at the bottom of the page of the run. If only the **Check** step is red, read what it says before you go on.
+5. In Partner Center, click **Start submission**. All texts, pictures and answers are in [listing.md](../packaging/store/listing.md). You only have to take the screenshots and answer the questions about the age rating yourself.
+6. Click **Submit to the Store**. When the game is online, put the link to it at the top of the README and the release page.
+
+For every new version, repeat step 4, upload the new package and submit again.
+
+Good to know:
+
+- The version number in the Store is one higher at the front: 0.10.0 becomes 1.10.0.0. The Store doesn't accept versions that start with 0.
+- Microsoft's own pages recommend its Game Development Kit for games like this one. A normal package was accepted for another small Windows game in September 2026, so this way comes first. If the Store refuses the package because of its type, the game has to be packed with that kit, and the other steps stay the same.
+- Scores and settings from the GitHub version are kept if it was played on the same PC before. Uninstalling the Store version deletes everything it has saved itself.
+- If the game should not be public, choose **Private audience** before the first submission. Then only the Microsoft accounts you list can install it.
+
+## Way 2: winget
+
+winget is part of Windows 11 and of most Windows 10 PCs. Players type `winget install RockYx64.MotoChase` and then start the game with `MotoChase`. Microsoft scans the file beforehand, and winget then marks it as trusted, so the message should not appear. That is how winget is written, but nobody has tried it with this game yet.
+
+- **Cost:** nothing.
+- **Duration:** about half an hour, then some days until Microsoft's tests and a moderator are through. They can also say no, for example if the game doesn't start on their test PC without a graphics card.
+- **Public:** your GitHub name. First turn on **Keep my email addresses private** at <https://github.com/settings/emails>.
+
+Do this on your PC, in a terminal in the folder of this repo, after the version has been released in the public repo. Replace 0.10.0 with your version:
+
+1. Create the three files that winget needs: `powershell -ExecutionPolicy Bypass -File packaging\winget\build.ps1 -Version 0.10.0`
+2. Check them: `winget validate --manifest dist\winget\0.10.0`
+3. Get Microsoft's tool: `winget install wingetcreate`
+4. Hand the files in: `wingetcreate submit dist\winget\0.10.0`. It asks you to log in to GitHub and then opens a pull request in Microsoft's public list.
+5. Answer the comments there. The first time, a bot asks you to accept Microsoft's agreement for contributors.
+
+Every new version needs steps 1, 2 and 4 again.
+
+## The other options
+
+| Option | Cost | Open to a private person in the EU? | Why it isn't recommended now |
+|---|---|---|---|
+| SSL.com certificate | About $309 a year plus tax | Yes, with an ID check | The message stays until enough people have downloaded the game. Your real name is in every file |
+| Certum open source certificate | About €49 to €69 a year | Yes, but only for projects with an open source licence | Same as above, and it doesn't suit automatic releases |
+| SignPath Foundation | Free | Only for projects with an open source licence that are already well known | This repo has no licence and few users. In autumn 2026, several small projects were turned down for that reason. The files would show "SignPath Foundation" instead of your name, and the message would stay at first |
+| Azure Artifact Signing | From $9.99 a month | No, private persons only in the USA and Canada | Same as SSL.com |
+| EV certificate | More than the others | Mostly for businesses | No longer gives instant trust |
+
+These do **not** help at all:
+
+- **A certificate you made yourself.** Windows treats it like no signature.
+- **Sending the file to Microsoft.** This is for programs that Defender reports as malware. It doesn't change the SmartScreen message.
+- **More details in the file, checksums or attestations.** The details in `MotoChase.exe` are already complete, and SmartScreen doesn't look at the others.
+- **Packing or hiding the program.** That makes antivirus programs suspicious.
+
+If an antivirus program reports the game as malware, that is a different problem. For Microsoft Defender, send the file to <https://www.microsoft.com/wdsi/filesubmission>. Other makers have similar pages. Version 0.2.0 already turned off compression and trimming, because G DATA had reported a trimmed build as a virus. Keep these settings.
+
+## Why the message appears for every version
 
 - Browsers mark downloaded files, and SmartScreen checks the files with this mark. Unpacking the ZIP in Windows Explorer passes the mark on.
 - Without a signature, Windows only knows a program by its exact content. Every new version has different content and **starts from zero**.
-- With a signature, reputation also belongs to the certificate and carries over to later versions. A new certificate starts from zero too.
-- Microsoft names no fixed limit, only several weeks and hundreds of clean installs. So far every release of MotoChase was downloaded about once, so it can't get there unsigned, and a signature alone would not get it there quickly either.
+- With a signature, reputation also belongs to the certificate and carries over to later versions. A new certificate starts from zero too. Microsoft names no fixed limit, only several weeks and hundreds of clean installs.
+- **Smart App Control** (Windows 11) is stricter. If it is on, it blocks unknown unsigned programs completely, without a **Run anyway** button. Then only the Store version or a signed one works.
 
-If Smart App Control is on (Windows 11), Windows can block unknown unsigned programs completely, without a **Run anyway** button.
+For your own testing, don't download the release. Run `.\build.cmd run`. A game built on your own PC doesn't have the mark, so SmartScreen doesn't check it.
 
-## Options
+## If you want to sign after all
 
-| Option | Cost | Possible for a private person in Germany? | Effect on the message |
-|---|---|---|---|
-| Microsoft Store, as an MSIX or game package | Free | Yes, with a personal Microsoft account and an ID check | **Gone** for everybody who installs from the Store. The download from GitHub stays as it is |
-| Microsoft Store, as an EXE or MSI installer | Free, plus your own certificate | Only with a certificate | Gone for installs from the Store |
-| SSL.com certificate for individuals with eSigner | About $309 a year plus tax ($129 certificate, $180 signing service) | Yes, with an ID check | Your name instead of "Unknown publisher". The message goes away once there are enough downloads |
-| Azure Artifact Signing | From $9.99 a month | **No**, individuals only in the USA and Canada. Registered businesses in the EU can apply, whether a sole trader is accepted is unclear | Same as above |
-| Certificate from another provider, such as Certum | About €110 to €380 a year | Yes | Same as above. The key is on a card or in an app you log in to, which doesn't suit automatic releases |
-| EV certificate | More than the others | Mostly for businesses | Same as above. The instant trust it used to give no longer exists |
-| SignPath Foundation | Free | No, open source projects only. This repo has no licence | Same as above |
-| winget | Free | Yes | Not a cure, only another way to install |
-| Sending the file to Microsoft | Free | Yes | None. This is for programs that Defender reports as malware, it does not build reputation |
-
-These do **not** influence SmartScreen, so nothing was added for them:
-
-- **Version details and application manifest:** both are already complete in `MotoChase.exe`.
-- **Checksums:** GitHub already shows the SHA-256 of every file on the release page.
-- **Build attestations:** they prove that GitHub built a file from this repo.
-
-## Recommendation
-
-1. **For your own testing, don't download the release.** Run `.\build.cmd run`. A game built on your own PC doesn't have the download mark, so SmartScreen doesn't check it. Only Smart App Control does, if it is on.
-2. **To give the game to other people without the message, use the Microsoft Store.** It costs nothing and is the only option that works from the first download.
-3. **Don't buy a certificate just for this.** With so few downloads the message would probably stay for a long time. It is worth it once many people download the game from GitHub.
-
-## Steps for the Microsoft Store
-
-The repo has no Store package yet. It needs details that only exist once you have an account, so do these first:
-
-1. Keep real brands out of the game. The Store only accepts names and logos you may use. All vehicles, suits, helmets and makers in the game have invented names.
-2. Create a free **individual** developer account at <https://developer.microsoft.com/en-us/store/register> with a personal Microsoft account.
-3. Reserve the name MotoChase in Partner Center.
-4. Check there which product type is offered for a normal Windows game. Microsoft recommends its Game Development Kit for this. A plain MSIX package would be simpler, but it isn't confirmed that the Store accepts one for such a game.
-5. The package can then be built in this repo, using the identity shown in Partner Center.
-
-If the game should not be public, choose **Private audience** before the first submission. Then only the Microsoft accounts you list can install it.
-
-## Steps for signing
-
-[release.yml](../.github/workflows/release.yml) is prepared for SSL.com. Without the secrets below it releases the game unsigned, as before.
+It is worth it once many people download the game from GitHub. [release.yml](../.github/workflows/release.yml) is prepared for SSL.com. Without the secrets below it releases the game unsigned, as before.
 
 1. Buy an **Individual Validation (IV) code signing certificate** at <https://www.ssl.com> with **eSigner** as the place for the key, and finish the ID check. Your real name will be visible to everybody in every signed file.
 2. Subscribe to eSigner and enrol the certificate. The yearly plan includes 240 signatures, and each release uses 3.
@@ -77,16 +103,12 @@ If the game should not be public, choose **Private audience** before the first s
 
 5. Publish the next version as usual. The **Sign** step signs both `MotoChase.exe` files and `MotoChase.dll`, checks the signatures and timestamps, and packs the ZIP again. If anything is wrong, nothing is released.
 
-Good to know:
-
-- This step was tested with a simulated signing service, not with a real SSL.com account. Watch the first signed release.
-- If the log says that a hash "needs to be scanned first", SSL.com's own malware scan is on for your account. The step then also needs the `scan_code` command for each file.
-- Certificates are valid for about 15 months at most. Windows may treat a renewed one as new.
-- If you ever register a business, try Azure Artifact Signing first. It is cheaper, and only the **Sign** step and the secrets would have to change.
+This step was only tested with a simulated signing service, so watch the first signed release. If the log says that a hash "needs to be scanned first", SSL.com's own malware scan is on for your account, and the step also needs the `scan_code` command for each file. Certificates are valid for about 15 months at most, and Windows may treat a renewed one as new.
 
 ## Sources
 
-- Microsoft: [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), [code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [free Store accounts for individuals](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/), [PC games in the Store](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-game-publishing), [Store visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options), [Store policies, 11.2](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
+- Microsoft: [SmartScreen reputation](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation), [code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [Store account for individuals](https://learn.microsoft.com/en-us/windows/apps/publish/partner-center/open-a-developer-account), [game types in the Store](https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-game-publishing), [Store policies](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies), [certification](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process), [Store visibility](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options)
+- A game that went into the Store as a normal package: [Path of Leash Resistance](https://github.com/cyanidesayonara/path-of-leash-resistance/blob/main/docs/MICROSOFT_STORE.md)
+- winget: [how it marks files](https://github.com/microsoft/winget-cli/blob/master/src/AppInstallerCLICore/Workflows/DownloadFlow.cpp), [rules and checks](https://github.com/microsoft/winget-pkgs/blob/master/doc/ValidationFailureGuide.md), [wingetcreate](https://github.com/microsoft/winget-create)
 - Eric Lawrence: [best practices for SmartScreen](https://textslashplain.com/2024/11/15/best-practices-for-smartscreen-apprep/), [Smart App Control](https://textslashplain.com/2026/04/28/smart-app-control/)
-- Prices: [Azure Artifact Signing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/), [SSL.com certificate](https://www.ssl.com/products/software-integrity/code-signing/iv/), [SSL.com eSigner](https://www.ssl.com/guide/esigner-pricing-for-code-signing/), [Certum](https://shop.certum.eu/code-signing.html)
-- Conditions: [SignPath Foundation](https://signpath.org/terms), [winget](https://github.com/microsoft/winget-pkgs/blob/master/doc/ValidationFailureGuide.md), [GitHub attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations), [GitHub checksums](https://github.blog/changelog/2025-06-03-releases-now-expose-digests-for-release-assets/)
+- Prices and conditions: [SSL.com certificate](https://www.ssl.com/products/software-integrity/code-signing/iv/), [SSL.com eSigner](https://www.ssl.com/guide/esigner-pricing-for-code-signing/), [Certum](https://shop.certum.eu/code-signing.html), [Azure Artifact Signing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/), [SignPath Foundation](https://signpath.org/terms)

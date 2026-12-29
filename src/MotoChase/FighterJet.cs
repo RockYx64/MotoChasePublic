@@ -4,21 +4,35 @@ using Raylib_cs;
 namespace MotoChase;
 
 /// <summary>
-/// The jet from the shop: short, fat, purple and dead tired. It has bags under its eyes, an air intake that never stops
-/// yawning, a neck pillow in the cockpit and suitcases under the wings where others carry something else. It is not
-/// modelled on any real jet and carries no signs of any air force.
+/// The jet from the shop: short, fat, purple unless the player paints it, and dead tired. It has bags
+/// under its eyes, an air intake that never stops yawning, a neck pillow in the cockpit and suitcases under the wings where
+/// others carry something else. It is not modelled on any real jet and carries no signs of any air force.
 /// </summary>
-static class FighterJet
+sealed class FighterJet(VehiclePaint paint)
 {
-    static readonly Color Paint = new(134, 98, 218, 255), Dark = new(98, 68, 172, 255), Belly = new(226, 218, 246, 255), Stripe = new(255, 206, 64, 255);
     static readonly Color Panel = new(54, 56, 66, 255), PanelLow = new(42, 43, 52, 255), Steel = new(150, 156, 168, 255), Soot = new(64, 62, 72, 255);
-    static readonly Color Window = new(150, 206, 236, 70), Pillow = new(126, 206, 226, 255), Gum = new(226, 112, 128, 255), Pupil = new(26, 24, 36, 255);
+    static readonly Color Gum = new(226, 112, 128, 255), Pupil = new(26, 24, 36, 255);
+
+    public static readonly PaintJob[] Parts =
+    [
+        new(PaintPart.Primary, new(134, 98, 218, 255)), new(PaintPart.Secondary, new(226, 218, 246, 255), FollowsBody: true),
+        new(PaintPart.Accent, new(255, 206, 64, 255)), new(PaintPart.Canopy, new(150, 206, 236, 255)),
+        new(PaintPart.LeftCase, new(214, 92, 76, 255)), new(PaintPart.RightCase, new(64, 158, 150, 255)), new(PaintPart.Pillow, new(126, 206, 226, 255)),
+    ];
+
+    Color Paint { get; } = paint[PaintPart.Primary];
+    Color Dark { get; } = paint.Shade(PaintPart.Primary, new(98, 68, 172, 255));
+    Color Belly { get; } = paint[PaintPart.Secondary];
+    Color Stripe { get; } = paint[PaintPart.Accent];
+    Color Window { get; } = paint[PaintPart.Canopy] with { A = 70 };
 
     /// <summary>How high the middle of the jet is while it stands on its wheels. In the air it rolls around it.</summary>
     public const float Middle = 1.42f;
     /// <summary>The deck of the cockpit: whatever is below it cannot be seen.</summary>
     const float Deck = 1.98f;
     static readonly Vector3 Jetpipe = new(0, 1.42f, 4.3f);
+    /// <summary>The middle of the suitcase under the right wing.</summary>
+    public static readonly Vector3 Rack = new(1.72f, 0.87f, 1.75f);
 
     static Vector3 V(float x, float y, float z) => new(x, y, z);
 
@@ -29,7 +43,9 @@ static class FighterJet
         (-0.35f, 2.02f, 0.82f, 0.88f), (0.35f, 2.2f, 0.84f, 0.92f), (1.6f, 2.16f, 0.88f, 0.95f), (2.8f, 2.06f, 0.9f, 0.9f), (3.6f, 1.98f, 0.94f, 0.78f),
     ];
 
-    public static BikeShape Create()
+    public static BikeShape Create(VehiclePaint paint) => new FighterJet(paint).Build();
+
+    BikeShape Build()
     {
         Vector3 lamp = BikeType.Of(BikeKind.JetLag).Lamp;
         var shape = new BikeShape
@@ -55,7 +71,7 @@ static class FighterJet
         {
             Wing(b, side);
             Tail(b, side);
-            Suitcase(b, V(side * 1.72f, 1.2f, 1.75f), side < 0 ? new(214, 92, 76, 255) : new(64, 158, 150, 255), side);
+            Suitcase(b, shape.Cases[side < 0 ? 0 : 1], V(side * 1.72f, 1.2f, 1.75f), paint[side < 0 ? PaintPart.LeftCase : PaintPart.RightCase], side);
         }
         Canopy(b, shape.Glass);
         Cockpit(shape);
@@ -73,7 +89,7 @@ static class FighterJet
         ];
     }
 
-    static void Fuselage(MeshBuilder b)
+    void Fuselage(MeshBuilder b)
     {
         b.Shell([.. Frames.Select(Section)], (i, j) => i == 0 ? Dark : j >= 4 ? Belly : i == 7 && j < 4 ? Stripe : Paint, Dark, Soot);
         // A yellow line along both sides, straight through to the wings.
@@ -88,7 +104,7 @@ static class FighterJet
     }
 
     /// <summary>Two eyes that can hardly stay open, and a yawn that swallows ten cubic metres of air per second.</summary>
-    static void Face(MeshBuilder b)
+    void Face(MeshBuilder b)
     {
         foreach (int side in Util.Sides)
         {
@@ -101,7 +117,7 @@ static class FighterJet
             HalfBall(b, new(0.275f, 0.275f, 0.235f), Dark);
             b.Box(V(0, 0.005f, -0.205f), V(0.36f, 0.035f, 0.08f), Pupil);
             b.Transform = Matrix4x4.CreateRotationZ(side * 0.2f) * Matrix4x4.CreateTranslation(eye + V(side * 0.05f, -0.24f, -0.1f));
-            b.Ellipsoid(Vector3.Zero, new(0.2f, 0.06f, 0.12f), 5, 12, Util.Mix(Belly, Paint, 0.45f));
+            b.Ellipsoid(Vector3.Zero, new(0.2f, 0.06f, 0.12f), 5, 12, paint.Shade(PaintPart.Primary, new(184, 164, 233, 255)));
             b.Transform = Matrix4x4.Identity;
         }
 
@@ -186,7 +202,7 @@ static class FighterJet
         }
     }
 
-    static void Wing(MeshBuilder b, int side)
+    void Wing(MeshBuilder b, int side)
     {
         const float y = 1.42f;
         Vector3 P(float x, float z, float up = 0f) => V(side * x, y + up, z);
@@ -202,7 +218,7 @@ static class FighterJet
         b.Glow = false;
     }
 
-    static void Tail(MeshBuilder b, int side)
+    void Tail(MeshBuilder b, int side)
     {
         // Two fins that lean outwards, with a snore on each.
         Vector3 root0 = V(side * 0.66f, 1.92f, 2.2f), root1 = V(side * 0.66f, 1.9f, 3.8f), top1 = V(side * 1.12f, 3.2f, 4.2f), top0 = V(side * 1.12f, 3.2f, 3.45f);
@@ -221,7 +237,7 @@ static class FighterJet
             {
                 Vector3 p = middle + along * (at + sizes[i] * 1.5f) + up * (i * 0.1f - 0.16f);
                 b.Transform = new Matrix4x4(along.X, along.Y, along.Z, 0, up.X, up.Y, up.Z, 0, away.X, away.Y, away.Z, 0, p.X, p.Y, p.Z, 1);
-                VehicleModels.PixelText(b, "Z", Vector3.Zero, sizes[i], Palette.White, 0.03f);
+                VehicleModels.PixelText(b, "Z", Vector3.Zero, sizes[i], VehiclePaint.Readable(Palette.White, Paint), 0.03f);
                 at += sizes[i] * 3f + 0.09f;
             }
             b.Transform = Matrix4x4.Identity;
@@ -229,10 +245,11 @@ static class FighterJet
     }
 
     /// <summary>One piece of luggage per wing. Hand luggage goes under the seat in front of you.</summary>
-    static void Suitcase(MeshBuilder b, Vector3 top, Color color, int side)
+    /// <param name="wing">The part of the jet it hangs on, which stays when the suitcase leaves.</param>
+    void Suitcase(MeshBuilder wing, MeshBuilder b, Vector3 top, Color color, int side)
     {
         Color edge = Util.Mix(color, Palette.Black, 0.3f);
-        b.Box(top + V(0, 0.05f, 0), V(0.1f, 0.2f, 0.7f), Dark);
+        wing.Box(top + V(0, 0.05f, 0), V(0.1f, 0.2f, 0.7f), Dark);
         Vector3 middle = top - V(0, 0.33f, 0);
         b.Box(middle, V(0.4f, 0.62f, 1.05f), color);
         foreach (float z in (float[])[-0.33f, 0.33f]) b.Box(middle + V(0, 0, z), V(0.425f, 0.645f, 0.09f), edge);
@@ -260,7 +277,7 @@ static class FighterJet
         return V(x * sin, y + (top - y) * MathF.Pow(MathF.Max(0f, cos), 0.8f), z);
     }
 
-    static void Canopy(MeshBuilder b, MeshBuilder glass)
+    void Canopy(MeshBuilder b, MeshBuilder glass)
     {
         const int steps = 10;
         float Angle(int j) => MathF.PI * (j / (float)steps - 0.5f);
@@ -278,7 +295,7 @@ static class FighterJet
                 b.Cylinder(OnArch(i, side * MathF.PI / 2), OnArch(i + 1, side * MathF.PI / 2), 0.035f, 0.035f, 6, Dark);
     }
 
-    static void Cockpit(BikeShape shape)
+    void Cockpit(BikeShape shape)
     {
         MeshBuilder b = shape.Body;
         // The hood over the instruments, and a piece of glass on top of it.
@@ -301,7 +318,7 @@ static class FighterJet
         {
             float a0 = Util.Lerp(-2.5f, 2.5f, i / 9f), a1 = Util.Lerp(-2.5f, 2.5f, (i + 1) / 9f);
             b.Cylinder(V(MathF.Sin(a0) * 0.18f, 2.33f, -1.0f + MathF.Cos(a0) * 0.2f), V(MathF.Sin(a1) * 0.18f, 2.33f, -1.0f + MathF.Cos(a1) * 0.2f),
-                0.085f, 0.085f, 8, Pillow);
+                0.085f, 0.085f, 8, paint[PaintPart.Pillow]);
         }
 
         // The screen for speed and engine, with an artificial horizon next to it.
@@ -339,7 +356,7 @@ static class FighterJet
         shape.AddMirrors(0.31f, 0.93f, -0.3f, Dark);
     }
 
-    static void Wheels(MeshBuilder b, Vector3 lamp)
+    void Wheels(MeshBuilder b, Vector3 lamp)
     {
         Leg(V(0, 0.27f, -2.5f), 1.0f, 0.27f);
         foreach (int side in Util.Sides) Leg(V(side * 0.95f, 0.31f, 1.35f), 1.3f, 0.31f);

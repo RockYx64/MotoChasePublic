@@ -1,0 +1,68 @@
+name: Store package
+
+# Builds the package for the Microsoft Store, see docs/smartscreen.md. It only runs when somebody starts it by hand
+# and uploads nothing to the Store: the finished .msix is at the bottom of the page of the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        shell: cmd
+        run: call .\build.cmd package
+
+      # The values are shown in Partner Center under "Product identity". They are not secret, everybody can read them in the package.
+      - name: Pack
+        shell: pwsh
+        env:
+          STORE_IDENTITY_NAME: ${{ vars.STORE_IDENTITY_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: ./packaging/store/build.ps1 -Name $env:STORE_IDENTITY_NAME -Publisher $env:STORE_PUBLISHER -PublisherName $env:STORE_PUBLISHER_NAME
+
+      # Before the check, so that the package can be downloaded even if the check fails.
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/*.msix
+          archive: false
+          if-no-files-found: error
+
+      # The same check that Microsoft offers to developers. The Store does its own check after the upload.
+      - name: Check
+        shell: pwsh
+        timeout-minutes: 25
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          $report = "$env:RUNNER_TEMP\check.xml"
+          & $kit reset
+          & $kit test -appxpackagepath (Get-Item dist/*.msix).FullName -reportoutputpath $report
+          if (-not (Test-Path $report)) { throw 'The check did not write a report.' }
+          $xml = [xml]::new()
+          $xml.Load($report)
+          foreach ($test in $xml.SelectNodes('//TEST')) {
+            Write-Output "$($test.SelectSingleNode('RESULT').InnerText.Trim()): $($test.GetAttribute('NAME'))"
+          }
+          $result = $xml.DocumentElement.GetAttribute('OVERALL_RESULT')
+          if ($result -notin 'PASS', 'WARNING') { throw "The check says '$result'. Look for FAIL above, that has to be fixed before the upload." }
+          Write-Output "::notice::Result of the check: $result. A warning does not keep the Store from accepting the package."
+          # Only the report counts, not the exit code of the tool.
+          exit 0
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: check
+          path: ${{ runner.temp }}/check.xml
+          if-no-files-found: ignore

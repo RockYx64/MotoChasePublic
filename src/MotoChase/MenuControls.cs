@@ -11,7 +11,7 @@ sealed partial class Menu
     /// Things that belong together. The arrow keys enter a group at the option that is chosen at the moment, or at the most
     /// important button. Within a group they choose right away, except where that would cost something.
     /// </summary>
-    enum Group { None, Tabs, Buttons, Section, Items, Mode, Road, Time, Traffic, Build, Gearbox, Developer }
+    enum Group { None, Tabs, Buttons, Section, Items, Mode, Road, Time, Traffic, Build, Paint, Gearbox, Developer }
 
     /// <summary>Something that can be selected.</summary>
     readonly record struct Spot(Rectangle Area, Group Group, bool Entry);
@@ -243,6 +243,23 @@ sealed partial class Menu
         return wanted;
     }
 
+    /// <summary>One colour out of a line of them. The chosen one has a frame around it.</summary>
+    /// <param name="x">Where the colour begins.</param>
+    /// <param name="y">Middle of the line.</param>
+    /// <param name="pitch">The distance to the next colour.</param>
+    Touch Swatch(float x, float y, float pitch, Color color, bool chosen, Group group = Group.None, bool entry = false)
+    {
+        const float h = 30f;
+        float w = pitch - 8f;
+        Touch touch = Widget(x - 4, y - 23, pitch, 46, group, entry);
+        ui.Slab(x, y - h / 2, w, h, color);
+        // Black on black needs an edge.
+        if (Math.Max(color.R, Math.Max(color.G, color.B)) < 40) ui.Frame(x, y - h / 2, w, h, 1.5f, Ui.Dark);
+        if (chosen) ui.Frame(x - 5, y - h / 2 - 5, w + 10, h + 10, 2.5f, Ui.White);
+        else if (touch.Selected) ui.Frame(x - 4, y - h / 2 - 4, w + 8, h + 8, 1.5f, Ui.Light);
+        return touch;
+    }
+
     /// <summary>One line with two options. Returns the one the player wants.</summary>
     bool Switch(string label, float x, float y, float width, bool value, string off, string on, Group group)
     {
@@ -381,7 +398,7 @@ sealed partial class Menu
         Hint("Headlight", Keys(GameAction.Light));
         Hint("View", Keys(GameAction.View));
         if (bike.IsBike) Hint("Wheelie", Keys(GameAction.Wheelie));
-        if (bike.HasCannon) Hint("Fire", First(GameAction.Wheelie), "CLICK");
+        if (bike.Shoots) Hint("Fire", First(GameAction.Wheelie), "CLICK");
         return y - first + line;
 
         void Hint(string text, params string[] keys)

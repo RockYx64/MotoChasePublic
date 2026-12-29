@@ -32,6 +32,7 @@ sealed partial class Menu
     void Show(GarageSection section)
     {
         Section = section;
+        painting = false;
         reveal = true;
         scroll = 0f;
         picked = section switch { GarageSection.Suits => ShownSuit, GarageSection.Helmets => ShownHelmet, _ => ShownBike };
@@ -152,8 +153,8 @@ sealed partial class Menu
     }
 
     /// <summary>
-    /// On the right end of the buttons: buy or use what is picked. Returns true if that has just happened. If there is
-    /// nothing to press, it shows how much is still missing.
+    /// On the right end of the buttons: buy or use what is picked. Returns true if that has just happened. The vehicle in use
+    /// can be painted. If there is nothing to press, it shows how much is still missing.
     /// </summary>
     bool PickedButton(bool sale, bool spare)
     {
@@ -173,12 +174,17 @@ sealed partial class Menu
             Use(picked);
             return true;
         }
+        if (picked == garage.Bike)
+        {
+            PaintButton(x, w);
+            return false;
+        }
 
         bool owned = garage.Owns(picked);
         float share = owned ? 0f : (float)Math.Clamp((double)garage.Points / price, 0, 1);
         ui.Frame(x, y, w, h, 2f, Ui.Dark);
         ui.Slab(x, y, w * share, h, Ui.Dark);
-        ui.Fast(owned ? picked is BikeType mine ? "THIS IS YOUR " + mine.Noun : "YOU'RE WEARING THIS" : $"{Hud.Number(price - garage.Points)} POINTS TO GO",
+        ui.Fast(owned ? "YOU'RE WEARING THIS" : $"{Hud.Number(price - garage.Points)} POINTS TO GO",
             x + w / 2, y + h / 2, 24, owned ? Ui.Grey : Ui.Light, 0.5f);
         return false;
     }
@@ -209,15 +215,9 @@ sealed partial class Menu
             ui.Text(PartName(part), Left, y, 22, Ui.Light);
             for (int shade = 0; shade < RiderLook.ShadeCount; shade++)
             {
-                const float h = 30f;
-                float x = optionsX + shade * pitch, w = pitch - 8f;
-                Touch touch = Widget(x - 4, y - 23, pitch, 46);
-                bool chosen = own && garage.Look[part] == shade;
                 Color color = RiderLook.ColorOf(part, shade);
-                ui.Slab(x, y - h / 2, w, h, own ? color : Util.Fade(color, 0.45f));
-                if (chosen) ui.Frame(x - 5, y - h / 2 - 5, w + 10, h + 10, 2.5f, Ui.White);
-                else if (touch.Selected) ui.Frame(x - 4, y - h / 2 - 4, w + 8, h + 8, 1.5f, Ui.Light);
-                if (touch.Used) garage.ChangeColor(part, shade);
+                if (Swatch(optionsX + shade * pitch, y, pitch, own ? color : Util.Fade(color, 0.45f), own && garage.Look[part] == shade).Used)
+                    garage.ChangeColor(part, shade);
             }
         }
 

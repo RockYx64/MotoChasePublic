@@ -139,7 +139,8 @@ sealed class Particles(Random rng)
     });
 
     /// <summary>From white hot over yellow and red to smoke.</summary>
-    static Color Heat(float age) => age < 0.15f ? Util.Mix(new(255, 250, 214, 255), Palette.Yellow, age / 0.15f)
+    /// <param name="age">From 0 to 1.</param>
+    public static Color Heat(float age) => age < 0.15f ? Util.Mix(new(255, 250, 214, 255), Palette.Yellow, age / 0.15f)
         : age < 0.45f ? Util.Mix(Palette.Yellow, Palette.Orange, (age - 0.15f) / 0.3f)
         : age < 0.75f ? Util.Mix(Palette.Orange, new(206, 56, 34, 255), (age - 0.45f) / 0.3f) : Util.Mix(new(206, 56, 34, 255), new(72, 58, 60, 255), (age - 0.75f) / 0.25f);
 

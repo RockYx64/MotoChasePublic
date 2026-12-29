@@ -26,12 +26,12 @@ You weave a motorcycle, and later also a tank, a car or a fighter jet, through e
 Before each ride the player chooses everything on one page: mode, road, time of day, vehicle and, in free roam, the traffic. The last choice is preselected.
 
 - **Classic:** the game as described here, with points, combo, high scores, traffic that gets denser and the furious granny.
-- **Free roam:** riding just for fun. There are no points, no combo and no high scores, nothing is paid out for the garage, and the granny stays at home. The screen shows the distance and the top speed instead. The player chooses the traffic: none (the default), light, normal (about as much as in the middle of a long classic ride) or heavy (more than at the end of one). It stays that way for the whole ride. Hard hits still end the ride, and the tank can still fire. All vehicles and clothes can be used.
+- **Free roam:** riding just for fun. There are no points, no combo and no high scores, nothing is paid out for the garage, and the granny stays at home. The screen shows the distance and the top speed instead. The player chooses the traffic: none (the default), light, normal (about as much as in the middle of a long classic ride) or heavy (more than at the end of one). It stays that way for the whole ride. Hard hits still end the ride, and the tank and the jet can still fire. All vehicles and clothes can be used.
 
 ### Riding
 
 - The road really turns, and the vehicle does not turn by itself: every bend has to be steered. If the player only holds the gas, the vehicle runs wide, into the next lane and then into the guard rail.
-- How fast a bend can be taken depends on its radius and on the vehicle. The long bends of the highway only need steering, the country road is tighter, and the hairpins of the mountain pass also need the brakes: about 60 km/h is the limit, 40 to 50 km/h is comfortable. Too fast means that the tyres squeal, smoke and slide outwards. On the rear wheel, a bike has less grip.
+- How fast a bend can be taken depends on its radius and on the vehicle. The long bends of the highway only need steering, the country road is tighter, and the hairpins of the mountain pass also need the brakes: about 75 to 80 km/h is the limit, about 70 km/h for the tank, and 60 to 70 km/h is comfortable. The mountain pass is kinder than the other roads: whoever steers a little late or comes in a little too fast loses speed instead of ending up in the guard rail every time. Holding the key through a whole hairpin does not lead into the guard rail on the inside either. Too fast means that the tyres squeal, smoke and slide outwards. On the rear wheel, a bike has less grip.
 - Red and white arrows stand at the bends. A sign on the screen shows the direction and a safe speed, but only when the player is too fast for the next bend.
 - The camera looks into the bend and leans with the vehicle, also in third person.
 - The bike leans freely from side to side and does not snap to lanes, so you can squeeze between two cars.
@@ -52,7 +52,8 @@ Before each ride the player chooses everything on one page: mode, road, time of 
 - It takes off at 900 km/h. The gas leads through the sound barrier at 1,235 km/h, with a vapour cone and a bang, and on to Mach 2.7. The last part takes patience. It cannot stop: 450 km/h is the slowest.
 - Its traffic is in the air: hot air balloons, airliners, planes with banners and, now and then, something that should not be able to fly. Close passes count as they do on the road, and the first aircraft leave the pilot some time to get used to it. In free roam, the traffic setting is for the sky.
 - The way of the jet has wider bends than the road below. There is no granny up there, no gears and no grip to lose.
-- It carries suitcases instead of missiles and cannot shoot.
+- It carries suitcases instead of missiles, and fires them with the same keys as the tank. Whoever is in the large circle in the middle of the picture gets a frame, and after 1 to 1.3 seconds they are locked on. The suitcase then finds its way by itself, and the next one is ready after 1.2 seconds. Without a lock it flies straight ahead and can still hit somebody.
+- Nobody gets hurt: pilots, passengers, the pig and the cow come down safely, most of them on parachutes. The wreck cannot hit the player.
 - Speed and distance count only 15 % for the points, because the jet is so fast. A good flight still earns a bit more than a good ride with the best car.
 
 ### Roads
@@ -80,7 +81,7 @@ The player chooses the road and the time of day before each ride. In the classic
 
 - Distance gives base points.
 - Passing cars closely at high speed builds a combo multiplier. It drops when you ride cautiously or scrape a car.
-- Every vehicle the tank blows up is worth 50 points, as much as the cheapest close pass. This is never multiplied and does not count for the combo, and whoever is gone can no longer be passed. So shooting clears the way, but close passes earn more.
+- Everything the tank or the jet blows up is worth 50 points, as much as the cheapest close pass. This is never multiplied and does not count for the combo, and whoever is gone can no longer be passed. So shooting clears the way, but close passes earn more.
 
 ### Slow riding
 
@@ -113,7 +114,7 @@ The garage is a tab in the main menu, with vehicles, suits and helmets. Whatever
 | 600 cc | 10,000 | A sports bike without a real model, 300 km/h |
 | 1000 cc | 100,000 | A superbike without a real model, 400 km/h |
 | TANK YOU | 250,000 | A polite tank with a cannon, without a real model, 280 km/h |
-| NUSSAT | 750,000 | A red estate car without a real model, "FAST" on both sides, 800 km/h. The fastest vehicle on the road |
+| NUSSAT | 750,000 | An estate car without a real model, red unless it is painted, "FAST" on both sides, 800 km/h. The fastest vehicle on the road |
 | JET LAG | 2,000,000 | A sleepy purple fighter jet without a real model, Mach 2.7. The fastest vehicle and the most expensive item |
 | Bratwurst Tractor Evo 4 | 15,000 | Cheap suit in black and neon green |
 | Alpacastars Misstep V2 | 80,000 | Mid-priced suit in black and red |
@@ -129,6 +130,10 @@ The garage is a tab in the main menu, with vehicles, suits and helmets. Whatever
 - Developer mode, at the end of the settings, sets all prices to 0 for testing. Nothing is really bought that way.
 - Bigger bikes also accelerate and brake harder. Points grow with speed, so every bike earns the next one faster.
 - The bikes are cheap for now. For a real grind, 2,000,000 points were about half an hour of good riding for the 600 cc, and 7,500,000 about another hour for the 1000 cc.
+
+### Paint
+
+Every vehicle the player owns can be painted, free of charge and part by part: for example primary, secondary and accent colour, rims, seat, frame, the roof and the lettering of the car, the daisies of the tank or the suitcases of the jet. There are 16 colours, black among them, and the one each part came with. One button chooses at random, another one brings back the original. The way in is the button for the vehicle in use, in the garage. The game remembers the colours of every vehicle.
 
 ### Rider
 

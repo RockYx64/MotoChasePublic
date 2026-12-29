@@ -37,7 +37,7 @@ sealed unsafe class Audio
     readonly AudioStream stream;
     readonly float[] block = new float[BlockSize];
     readonly Random noise = new(1);
-    readonly Pool? whoosh, scrape, crash, whistle, boing, blip, comboLost, start, click, purchase, shift, cannon, explosion, reload, bang;
+    readonly Pool? whoosh, scrape, crash, whistle, boing, blip, comboLost, start, click, purchase, shift, cannon, explosion, reload, bang, lockTick, lockedOn, launch, deflate;
     readonly Dictionary<HornSound, Pool> horns = [];
 
     float rpm, load, wind, volume;
@@ -173,6 +173,28 @@ sealed unsafe class Audio
         // The next shell slides in and the lock closes.
         reload = Make(0.2f, t => (Sin(t * 640) * 0.35f * MathF.Exp(-t * 60f) + (t > 0.08f ? (Sin(t * 210) * 0.6f + White() * 0.25f) * MathF.Exp(-(t - 0.08f) * 60f) : 0f))
             * Envelope(t, 0.2f, 0.001f, 0.04f), 2);
+        // The jet looks for somebody, and has found somebody.
+        lockTick = Make(0.05f, t => Sin(t * 1180) * 0.4f * Envelope(t, 0.05f, 0.004f, 0.03f), 4);
+        lockedOn = Make(0.24f, t => (t < 0.08f ? Sin(t * 1318) : Sin(t * 1760) + 0.25f * Sin(t * 3520)) * 0.36f
+            * Envelope(t < 0.08f ? t : t - 0.08f, t < 0.08f ? 0.08f : 0.16f, 0.003f, 0.05f), 3);
+        // The locks of a suitcase snap shut, then its rocket starts and is gone.
+        float hiss = 0f, push = 0f;
+        launch = Make(1.1f, t =>
+        {
+            float rocket = MathF.Max(0f, t - 0.1f), loud = Math.Clamp(rocket * 14f, 0f, 1f) * MathF.Exp(-rocket * 3.4f);
+            hiss += (White() - hiss) * (0.1f + 0.42f * MathF.Exp(-rocket * 4f));
+            push += (White() - push) * 0.03f;
+            float snap = (White() * 0.6f + Sin(t * 1900) * 0.5f) * (MathF.Exp(-t * 300f) + (t > 0.05f ? MathF.Exp(-(t - 0.05f) * 260f) : 0f));
+            return MathF.Tanh(snap * 0.7f + (hiss * 1.5f + push * 4.5f) * loud) * 0.8f * Envelope(t, 1.1f, 0.001f, 0.3f);
+        }, 3);
+        // A balloon that nobody has tied up. Children know this sound.
+        float lips = 0f;
+        deflate = Make(1.5f, t =>
+        {
+            float pitch = 210f - 95f * t + 38f * Sin(t * 5.3f);
+            lips = (lips + pitch / Rate) % 1f;
+            return MathF.Tanh((Square(lips) * 0.8f + White() * 0.35f) * (0.6f + 0.4f * Sin(t * 23f))) * 0.42f * Envelope(t, 1.5f, 0.02f, 0.5f);
+        }, 2);
         comboLost = Make(0.4f, t => Square(320f * t - 260f * t * t) * 0.22f * Envelope(t, 0.4f, 0.01f, 0.2f));
         start = Make(0.5f, t => (Sin((t < 0.12f ? 440 : t < 0.24f ? 554 : 659) * t) + 0.3f * Sin((t < 0.12f ? 880 : t < 0.24f ? 1108 : 1318) * t)) * 0.3f * Envelope(t, 0.5f, 0.01f, 0.25f), 1);
     }
@@ -301,6 +323,13 @@ sealed unsafe class Audio
     public void Explosion(float pan, float volume) => Play(explosion, volume, 0.95f + 0.1f * noise.NextSingle(), pan);
     public void Reload() => Play(reload, 0.55f);
     public void SonicBoom() => Play(bang, 1f);
+    /// <param name="step">1 to 3, higher each time.</param>
+    public void LockTick(int step) => Play(lockTick, 0.3f, 0.9f + 0.1f * step);
+    public void LockedOn() => Play(lockedOn, 0.45f);
+    /// <summary>A suitcase leaves.</summary>
+    public void Launch() => Play(launch, 0.95f);
+    /// <summary>What is left of a balloon.</summary>
+    public void Deflate(float pan) => Play(deflate, 0.5f, 1f, pan);
     /// <summary>The light switch.</summary>
     public void Click(bool on) => Play(click, 0.8f, on ? 1.15f : 0.85f);
 
