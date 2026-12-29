@@ -77,8 +77,22 @@ sealed partial class Game
             UseWeapon(controls, dt);
         }
         Luggage.Update(bike.S, dt);
+        details.Update(bike, score, dt);
+        (details.Loaded, details.Hits) = (Luggage.Loaded, score.Hits);
+        Scan();
         world.Update(Track, bike.S, (float)(bike.S - before), dt);
         particles.Update(dt);
+    }
+
+    /// <summary>Shows everybody who is ahead on the radar.</summary>
+    void Scan()
+    {
+        details.Radar.Clear();
+        foreach (Aircraft a in AirTraffic.Aircraft)
+        {
+            float ahead = (float)(a.S - bike.S);
+            if (ahead is > 0f and < RideDetails.RadarReach && !a.Wrecked) details.Radar.Add(new(new(a.X - bike.X, a.Y - bike.Y, ahead), a == Luggage.Target));
+        }
     }
 
     void BreakSoundBarrier()

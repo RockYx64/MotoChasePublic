@@ -13,7 +13,7 @@ abstract class ShopItem
     public long Price { get; init; }
 }
 
-enum BikeKind { Cc200, Cc600, Cc1000, Tank, Nussat, JetLag }
+enum BikeKind { Cc200, Cc600, Cc1000, Tank, Emma, Nussat, JetLag }
 
 /// <summary>What sort of vehicle it is. Only bikes do wheelies, only a tank has a cannon, and only a jet flies and throws suitcases.</summary>
 enum BikeClass { Bike, Car, Tank, Jet }
@@ -183,6 +183,28 @@ sealed class BikeType : ShopItem
                 new(0.42f, 2.06f, 0.12f), new(0.35f, 2.07f, -0.36f),
                 new(-0.16f, 1.32f, 0.3f), new(-0.16f, 0.86f, 0.46f),
                 new(0.16f, 1.32f, 0.3f), new(0.16f, 0.86f, 0.46f),
+            ],
+        },
+        new()
+        {
+            Kind = BikeKind.Emma, Class = BikeClass.Car, Id = "emma", Name = "EMMA FOUR", Title = "THE INCOMPETITION",
+            Text = "Eight gears, four seats and no indicators. It wins every race that nobody else knows about.",
+            PointsHint = "It loves bends and needs a whole lane. It would rather have all of them.",
+            FreeHint = "It loves bends and needs a whole lane. It would rather have all of them.",
+            Price = 500_000, Parts = SportsCoupe.Parts,
+            TopSpeed = 166.7f, Brakes = 26f, Drag = 0.0003f,
+            Curve = [(0f, 18f), (30f, 19.5f), (60f, 16.5f), (84f, 11f), (110f, 4.2f), (130f, 2.3f), (150f, 1.35f), (166.7f, 0.5f)],
+            GearTop = [24f, 40f, 58f, 78f, 100f, 124f, 148f, 171f], Tone = new(1.02f, 1.2f, 1.75f),
+            HalfWidth = 0.96f, HalfLength = 2.4f, Height = 1.42f, WheelX = 0.8f, Grip = 17f, Downforce = 0.0012f, GravelDrag = 17f,
+            Agility = 10.4f, Response = 8f, Roll = -0.045f, Stagger = 0.25f, ViewGrowth = 0.6f,
+            Eye = new(-0.36f, 1.155f, -0.03f), Lamp = new(0.6f, 0.62f, -2.36f),
+            Pose =
+            [
+                new(-0.36f, 1.06f, 0.22f), new(-0.36f, 0.85f, 0.29f), new(-0.36f, 0.4f, 0.38f),
+                new(-0.67f, 0.68f, 0.08f), new(-0.54f, 0.854f, -0.5f),
+                new(-0.05f, 0.68f, 0.08f), new(-0.18f, 0.854f, -0.5f),
+                new(-0.5f, 0.54f, -0.18f), new(-0.46f, 0.32f, -0.66f),
+                new(-0.22f, 0.54f, -0.18f), new(-0.26f, 0.32f, -0.66f),
             ],
         },
         new()

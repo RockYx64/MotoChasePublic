@@ -46,7 +46,7 @@ Close passes earn points, and every one that is fast as well raises your combo, 
 
 Ride on the highway, on a country road through the forest or up a mountain pass that never ends, by day or by night. Every bend has to be steered, and in the hairpins you need the brakes.
 
-Spend your points in the garage: faster bikes, a very polite tank, a surprisingly fast estate car, a sleepy fighter jet that fires its luggage, and racing suits and helmets by makers that nobody has heard of. Every vehicle can be painted in your own colours for free. Everything is earned by riding. There is nothing to buy with real money.
+Spend your points in the garage: faster bikes, a very polite tank, a sports coupe with a mouth full of teeth, a surprisingly fast estate car, a sleepy fighter jet that fires its luggage, and racing suits and helmets by makers that nobody has heard of. Every vehicle can be painted in your own colours for free. Everything is earned by riding. There is nothing to buy with real money.
 
 If you just want to ride, choose free roam: no points, no granny, and as much or as little traffic as you like.
 

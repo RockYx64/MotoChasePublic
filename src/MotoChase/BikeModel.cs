@@ -12,8 +12,33 @@ namespace MotoChase;
 /// <param name="Burn">How long the flame of the jet is; 1 is full throttle.</param>
 /// <param name="Bank">How far the jet leans to the right, for its artificial horizon.</param>
 /// <param name="LeftCase">How much of the suitcase under the left wing is there. It grows back after a shot.</param>
+/// <param name="Rolled">How many metres the wheels have rolled, as far as the eye can follow.</param>
+/// <param name="Brake">How hard the rider brakes, from 0 to 1. The same goes for the throttle.</param>
+/// <param name="Live">What else moves or can be read. Without it, the vehicle stands somewhere with the ignition on.</param>
 readonly record struct BikeState(float Steer, float Speed, float Rpm, int Gear, bool Light, float Recoil = 0f, bool Flying = false, float Burn = 0f,
-    float Bank = 0f, float LeftCase = 1f, float RightCase = 1f);
+    float Bank = 0f, float LeftCase = 1f, float RightCase = 1f, double Rolled = 0, float Brake = 0f, float Throttle = 0f, RideDetails? Live = null)
+{
+    public RideDetails Details => Live ?? RideDetails.Parked;
+}
+
+/// <summary>A wheel that rolls. Its mesh is measured from the middle of the wheel.</summary>
+/// <param name="Steers">It also turns with the steering.</param>
+sealed record Roller(Vector3 Middle, float Radius, bool Steers)
+{
+    public readonly MeshBuilder Shape = new();
+    /// <summary>What its spokes look like at speed. Lies in front of them and turns, too.</summary>
+    public readonly MeshBuilder Blur = new();
+    /// <summary>The part of the brake disc that glows after hard braking.</summary>
+    public readonly MeshBuilder Hot = new();
+}
+
+/// <summary>Something that hangs somewhere and swings. Its mesh is measured from there.</summary>
+/// <param name="Aside">How much it swings to the sides, and to the front and back.</param>
+/// <param name="OnBar">Hangs on the handlebar, and its place is measured like the parts of that.</param>
+sealed record Pendulum(Vector3 Place, float Aside, float Along, bool OnBar)
+{
+    public readonly MeshBuilder Shape = new();
+}
 
 /// <summary>
 /// The parts in which the motorbikes, the car and the tank differ. Bike coordinates: origin on the road between the
@@ -22,6 +47,22 @@ readonly record struct BikeState(float Steer, float Speed, float Rpm, int Gear, 
 sealed class BikeShape
 {
     public readonly MeshBuilder Body = new(), Glass = new();
+    public readonly List<Roller> Rollers = [];
+    public readonly List<Pendulum> Pendulums = [];
+    /// <summary>Only for bikes: fork, brakes and mudguard, which turn with the front wheel. In bike coordinates.</summary>
+    public readonly MeshBuilder Fork = new();
+    /// <summary>The middle of that wheel. It turns around the line from there to <see cref="SteeringPivot"/>.</summary>
+    public Vector3? ForkFoot { get; init; }
+    /// <summary>The tracks of a tank as a short film: in every picture they are a little further, and after the last one comes the first.</summary>
+    public readonly List<MeshBuilder> Tracks = [];
+    /// <summary>How many metres they move during the whole film.</summary>
+    public float TracksStep { get; init; }
+    /// <summary>The bright glass of the indicators, left and right.</summary>
+    public readonly MeshBuilder[] Indicators = [new(), new()];
+    /// <summary>Where the exhausts end, for the small flames that sometimes come out of them.</summary>
+    public Vector3[] Exhausts { get; init; } = [];
+    /// <summary>The bright glass of the brake lights, in front of the dark one. Only there while the rider brakes.</summary>
+    public readonly MeshBuilder BrakeLights = new();
     /// <summary>The barrel of a cannon, which jumps back with every shot.</summary>
     public readonly MeshBuilder Barrel = new();
     /// <summary>What only a jet has: wheels that fold away, and a flame that starts at z = 0 and is one metre long.</summary>
@@ -29,7 +70,7 @@ sealed class BikeShape
     public Vector3 Nozzle { get; init; }
     /// <summary>The suitcases under its wings, left and right. Each one leaves when it is fired.</summary>
     public readonly MeshBuilder[] Cases = [new(), new()];
-    /// <summary>Its artificial horizon, and where that is on the instruments. Also means that the screen shows Mach numbers instead of gears.</summary>
+    /// <summary>Its artificial horizon, and where that is on the instruments.</summary>
     public readonly MeshBuilder Horizon = new();
     public Vector3 HorizonPlace { get; init; }
     /// <summary>Everything that turns with the handlebar, measured from <see cref="SteeringPivot"/>.</summary>
@@ -45,8 +86,8 @@ sealed class BikeShape
     public Vector3? InnerMirror { get; init; }
     /// <summary>Places the instruments, measured from the steering pivot. They look towards +Z.</summary>
     public required Matrix4x4 DialFrame { get; init; }
-    /// <summary>Speed in km/h at the end of the round dial, or 0 for a screen with digits.</summary>
-    public float DialRange { get; init; }
+    /// <summary>Draws what moves on the instruments. What does not is a part of the handlebar or the body, see <see cref="Dials"/>.</summary>
+    public required Action<Instruments, BikeState> Display { get; init; }
     /// <summary>The blue lamp that shows that the headlight is on, in front of the instruments.</summary>
     public required Vector3 LightIndicator { get; init; }
     /// <summary>The right mirror, measured from the steering pivot.</summary>
@@ -55,6 +96,23 @@ sealed class BikeShape
     public bool MirrorsOnFairing { get; init; }
     /// <summary>Adds the glass of the headlights in the given colour.</summary>
     public required Action<MeshBuilder, Color> Lamps { get; init; }
+
+    /// <summary>Adds a wheel that rolls, and returns what its parts have to be added to.</summary>
+    /// <param name="middle">In bike coordinates. The parts are measured from here.</param>
+    public MeshBuilder Roll(Vector3 middle, float radius, bool steers = false)
+    {
+        var roller = new Roller(middle, radius, steers);
+        Rollers.Add(roller);
+        return roller.Shape;
+    }
+
+    /// <summary>Adds something that swings, and returns what its parts have to be added to.</summary>
+    public MeshBuilder Hang(Vector3 place, float aside = 1f, float along = 1f, bool onBar = false)
+    {
+        var pendulum = new Pendulum(place, aside, along, onBar);
+        Pendulums.Add(pendulum);
+        return pendulum.Shape;
+    }
 
     /// <summary>How big the glass of the inner mirror is.</summary>
     public const float InnerWidth = 0.15f, InnerHeight = 0.05f;
@@ -80,29 +138,6 @@ sealed class BikeShape
             }
         }
     }
-
-    /// <summary>A black box with a round speedometer.</summary>
-    public void AddDial()
-    {
-        MeshBuilder b = Handlebar;
-        b.Transform = DialFrame;
-        b.Box(new(0, -0.005f, -0.02f), new(0.3f, 0.15f, 0.03f), Palette.Black);
-        b.Cylinder(new(0, 0, -0.03f), new(0, 0, 0.004f), 0.088f, 0.088f, 24, Palette.Metal);
-        b.Glow = true;
-        b.Cylinder(new(0, 0, 0), new(0, 0, 0.006f), 0.079f, 0.079f, 24, new(30, 34, 46, 255));
-        int marks = (int)(DialRange / 20f);
-        for (int i = 0; i <= marks; i++)
-        {
-            float angle = Util.Lerp(2.35f, -2.35f, (float)i / marks);
-            b.Transform = Matrix4x4.CreateRotationZ(angle) * DialFrame;
-            b.Box(new(0, 0.066f, 0.007f), new(0.005f, i % 2 == 0 ? 0.018f : 0.01f, 0.003f), i * 13 >= marks * 10 ? Palette.Red : Palette.White);
-        }
-        b.Transform = DialFrame;
-        b.Box(new(-0.118f, 0.03f, -0.003f), new(0.022f, 0.022f, 0.006f), Palette.Green);
-        b.Box(new(0.118f, 0.03f, -0.003f), new(0.022f, 0.022f, 0.006f), Palette.Orange);
-        b.Transform = Matrix4x4.Identity;
-        b.Glow = false;
-    }
 }
 
 /// <summary>One hand on a steering wheel.</summary>
@@ -118,11 +153,13 @@ sealed class BikeModel
     readonly BikeType type;
     BikeShape shape;
     VehiclePaint paint;
-    Mesh body, glass, barrel, handlebar, wheels, flame, horizon;
-    readonly Mesh leftMirror, rightMirror, needle, lampOn, lampOff;
+    Mesh body, glass, barrel, handlebar, wheels, flame, horizon, brakeLights, fork;
+    readonly Mesh leftMirror, rightMirror, lampOn, lampOff;
     readonly Mesh? innerMirror;
-    Mesh[] cases;
-    readonly Mesh[] digits = [];
+    Mesh[] cases, rollers, blurs, hotDiscs, pendulums, tracks, indicators;
+    readonly Instruments instruments = new();
+    /// <summary>Where the brake lights shine, if there are any. The bike has one in the middle, everybody else has two.</summary>
+    Vector3[] brakeGlow = [];
 
     public BikeModel(BikeType type, VehiclePaint paint)
     {
@@ -138,18 +175,8 @@ sealed class BikeModel
             innerMirror = m.Build();
         }
 
-        var b = new MeshBuilder { Glow = true };
-        b.Box(new(0, 0.026f, 0.012f), new(0.007f, 0.07f, 0.004f), Palette.Red);
-        needle = b.Build();
         lampOn = LampGlass(true, new(255, 248, 214, 255));
         lampOff = LampGlass(false, new(150, 158, 166, 255));
-        if (shape.DialRange > 0f) return;
-        digits = [.. Enumerable.Range(0, 10).Select(digit =>
-        {
-            var d = new MeshBuilder { Glow = true };
-            VehicleModels.PixelText(d, digit.ToString(), Vector3.Zero, 1f, Palette.White, 0.1f);
-            return d.Build();
-        })];
 
         Mesh LampGlass(bool on, Color color)
         {
@@ -166,7 +193,8 @@ sealed class BikeModel
         }
     }
 
-    [MemberNotNull(nameof(shape), nameof(paint), nameof(cases))]
+    [MemberNotNull(nameof(shape), nameof(paint), nameof(cases), nameof(rollers), nameof(blurs), nameof(hotDiscs), nameof(pendulums), nameof(tracks),
+        nameof(indicators))]
     void Build(VehiclePaint wanted)
     {
         paint = wanted;
@@ -175,6 +203,7 @@ sealed class BikeModel
             BikeKind.Cc600 => SportBikes.SixHundred(paint),
             BikeKind.Cc1000 => SportBikes.Thousand(paint),
             BikeKind.Tank => PoliteTank.Create(paint),
+            BikeKind.Emma => SportsCoupe.Create(paint),
             BikeKind.Nussat => EstateCar.Create(paint),
             BikeKind.JetLag => FighterJet.Create(paint),
             _ => BeginnerBike.Create(paint),
@@ -184,6 +213,20 @@ sealed class BikeModel
         barrel = shape.Barrel.Build();
         (wheels, flame, horizon) = (shape.Wheels.Build(), shape.Flame.Build(), shape.Horizon.Build());
         cases = [.. shape.Cases.Select(b => b.Build())];
+        rollers = [.. shape.Rollers.Select(wheel => wheel.Shape.Build())];
+        blurs = [.. shape.Rollers.Select(wheel => wheel.Blur.Build())];
+        hotDiscs = [.. shape.Rollers.Select(wheel => wheel.Hot.Build())];
+        pendulums = [.. shape.Pendulums.Select(thing => thing.Shape.Build())];
+        tracks = [.. shape.Tracks.Select(picture => picture.Build())];
+        indicators = [.. shape.Indicators.Select(b => b.Build())];
+        (brakeLights, fork) = (shape.BrakeLights.Build(), shape.Fork.Build());
+        if (!shape.BrakeLights.IsEmpty)
+        {
+            // Another one near the roof does not count.
+            (Vector3 low, Vector3 high) = shape.BrakeLights.Bounds;
+            var right = new Vector3(high.X * 0.8f, low.Y + MathF.Min((high.Y - low.Y) / 2f, 0.08f), high.Z + 0.05f);
+            brakeGlow = high.X < 0.2f ? [right with { X = 0f }] : [MeshBuilder.Mirror(right, -1), right];
+        }
         handlebar = shape.Handlebar.Build();
     }
 
@@ -191,7 +234,8 @@ sealed class BikeModel
     public void Paint(VehiclePaint wanted)
     {
         if (wanted == paint) return;
-        foreach (Mesh old in (Mesh[])[body, glass, barrel, handlebar, wheels, flame, horizon, .. cases]) Raylib.UnloadMesh(old);
+        foreach (Mesh old in (Mesh[])[body, glass, barrel, handlebar, wheels, flame, horizon, brakeLights, fork, .. cases, .. rollers, .. blurs, .. hotDiscs, .. pendulums,
+            .. tracks, .. indicators]) Raylib.UnloadMesh(old);
         Build(wanted);
     }
 
@@ -239,6 +283,25 @@ sealed class BikeModel
         r.Draw(handlebar, bar);
         if (barrel.VertexCount > 0) r.Draw(barrel, Matrix4x4.CreateTranslation(0, 0, 0.55f * state.Recoil * state.Recoil) * transform);
         if (wheels.VertexCount > 0 && !state.Flying) r.Draw(wheels, transform);
+        RideDetails live = state.Details;
+        DrawWheels(r, transform, state, live);
+        if (state.Brake > 0.05f && brakeLights.VertexCount > 0) r.Draw(brakeLights, transform);
+        if (live.BlinkOn && indicators[live.Turning < 0 ? 0 : 1] is { VertexCount: > 0 } blinking) r.Draw(blinking, transform);
+        for (int i = 0; i < pendulums.Length; i++)
+        {
+            Pendulum thing = shape.Pendulums[i];
+            r.Draw(pendulums[i], Matrix4x4.CreateRotationX(-live.Nod * thing.Along) * Matrix4x4.CreateRotationZ(live.Swing * thing.Aside)
+                * Matrix4x4.CreateTranslation(thing.Place) * (thing.OnBar ? bar : transform));
+        }
+        if (live.Pop > 0.05f)
+            foreach (Vector3 exhaust in shape.Exhausts)
+            {
+                // White in the middle and orange around it, a little longer than wide.
+                Matrix4x4 there = Matrix4x4.CreateTranslation(0, 0, 0.4f) * Matrix4x4.CreateScale(new Vector3(0.09f, 0.09f, 0.26f) * live.Pop)
+                    * Matrix4x4.CreateTranslation(exhaust) * transform;
+                r.Draw(r.Flame, Matrix4x4.CreateScale(0.55f) * there, new(255, 244, 206, 255));
+                r.Draw(r.Flame, there, new(255, 140, 40, 150));
+            }
         for (int i = 0; i < cases.Length; i++)
             if (cases[i].VertexCount > 0 && (i == 0 ? state.LeftCase : state.RightCase) is > 0.01f and float there)
                 r.Draw(cases[i], Matrix4x4.CreateScale(there, MeshBuilder.Mirror(FighterJet.Rack, Util.Sides[i]) + new Vector3(0, 0.33f, 0)) * transform);
@@ -250,41 +313,63 @@ sealed class BikeModel
             Rlgl.EnableDepthMask();
         }
         if (horizon.VertexCount > 0) r.Draw(horizon, Matrix4x4.CreateRotationZ(state.Bank) * Matrix4x4.CreateTranslation(shape.HorizonPlace) * dial);
-        Lamp(shape.LightIndicator, new(0.024f, 0.024f, 0.006f), state.Light ? new(70, 150, 255, 255) : new(26, 40, 66, 255));
-        if (shape.DialRange > 0f)
-        {
-            float angle = Util.Lerp(2.35f, -2.35f, Math.Clamp(state.Speed * 3.6f / shape.DialRange, 0f, 1f));
-            r.Draw(needle, Matrix4x4.CreateRotationZ(angle) * dial);
-        }
-        else DrawScreen(state);
+        instruments.Begin(r, dial, live);
+        instruments.Lamp(shape.LightIndicator, new(0.024f, 0.024f, 0.006f), state.Light ? new(70, 150, 255, 255) : new(26, 40, 66, 255));
+        shape.Display(instruments, state);
 
         if (rearView is not Texture2D picture) return;
         Matrix4x4 mirrors = shape.MirrorsOnFairing ? still : bar;
+        if (live.BlindLeft) BlindSpot(MeshBuilder.Mirror(shape.MirrorCenter, -1), 0.124f, 0.066f);
+        if (live.BlindRight && shape.InnerMirror is Vector3 middle) BlindSpot(middle, BikeShape.InnerWidth, BikeShape.InnerHeight);
+        else if (live.BlindRight) BlindSpot(shape.MirrorCenter, 0.124f, 0.066f);
         r.DrawTextured(leftMirror, mirrors, picture);
         r.DrawTextured(rightMirror, mirrors, picture);
         if (innerMirror is Mesh inner) r.DrawTextured(inner, mirrors, picture);
 
-        void Lamp(Vector3 position, Vector3 size, Color color) =>
-            r.Draw(r.GlowCube, Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(position) * dial, color);
+        // A small orange lamp in the lower edge of the mirror.
+        void BlindSpot(Vector3 mirror, float width, float height) =>
+            r.Draw(r.GlowCube, Matrix4x4.CreateScale(width * 0.42f, 0.009f, 0.004f) * Matrix4x4.CreateTranslation(mirror - new Vector3(0, height * 1.12f, -0.004f)) * mirrors,
+                Palette.Orange);
+    }
 
-        // Rev counter as a bar on top, speed in the middle, gear on the right.
-        void DrawScreen(in BikeState s)
+    /// <summary>What rolls. The body may dip in front, but the wheels stay on the road.</summary>
+    void DrawWheels(Renderer r, Matrix4x4 transform, in BikeState state, RideDetails live)
+    {
+        Matrix4x4 turned = Matrix4x4.Identity;
+        if (shape.ForkFoot is Vector3 foot)
         {
-            const float width = 0.196f;
-            float revs = Math.Clamp(s.Rpm, 0.02f, 1f) * width;
-            Lamp(new(revs / 2 - width / 2, 0.041f, 0.003f), new(revs, 0.013f, 0.004f), s.Rpm > 0.93f ? Palette.Red : new(120, 200, 255, 255));
-            int kmh = Hud.Kmh(s.Speed);
-            if (horizon.VertexCount > 0)
-            {
-                for (int place = 0; place < 4 && (place == 0 || kmh > 0); place++, kmh /= 10) Digit(kmh % 10, 0.052f - place * 0.044f, -0.008f, 0.0108f, Palette.White);
-                return;
-            }
-            for (int place = 0; place < 3 && (place == 0 || kmh > 0); place++, kmh /= 10) Digit(kmh % 10, 0.012f - place * 0.044f, -0.008f, 0.0108f, Palette.White);
-            Digit(s.Gear + 1, 0.077f, 0.002f, 0.0072f, Palette.Orange);
+            Vector3 pivot = shape.SteeringPivot;
+            turned = Matrix4x4.CreateTranslation(-pivot) * Matrix4x4.CreateFromAxisAngle(Vector3.Normalize(pivot - foot), -state.Steer) * Matrix4x4.CreateTranslation(pivot);
+            if (fork.VertexCount > 0) r.Draw(fork, turned * Settled(foot.Z) * transform);
+        }
+        // The wheels of a tank run on its tracks, and all of that dips together with it.
+        double rolled = tracks.Length > 0 ? live.TracksRolled : state.Rolled;
+        float blur = RideDetails.Blur(live.WheelSpeed);
+        for (int i = 0; i < rollers.Length; i++)
+        {
+            Roller wheel = shape.Rollers[i];
+            Matrix4x4 place = Matrix4x4.CreateRotationX(-(float)(rolled / wheel.Radius % Math.Tau));
+            if (wheel.Steers && shape.ForkFoot == null) place *= Matrix4x4.CreateRotationY(-state.Steer);
+            place *= Matrix4x4.CreateTranslation(wheel.Middle);
+            if (wheel.Steers && shape.ForkFoot != null) place *= turned;
+            place *= Settled(wheel.Middle.Z) * transform;
+            r.Draw(rollers[i], place);
+            if (live.Glow > 0.02f && hotDiscs[i].VertexCount > 0) r.Draw(hotDiscs[i], place, Util.Fade(Palette.White, live.Glow));
+            if (blur > 0.02f && blurs[i].VertexCount > 0) r.Draw(blurs[i], place, Util.Fade(Palette.White, 0.82f * blur));
+        }
+        if (tracks.Length > 0)
+        {
+            double pictures = rolled / shape.TracksStep * tracks.Length;
+            r.Draw(tracks[(int)(pictures % tracks.Length)], transform);
         }
 
-        void Digit(int digit, float x, float y, float pixel, Color color) =>
-            r.Draw(digits[digit], Matrix4x4.CreateScale(pixel, pixel, 0.02f) * Matrix4x4.CreateTranslation(x, y, 0.004f) * dial, color);
+        Matrix4x4 Settled(float z) => tracks.Length > 0 ? Matrix4x4.Identity : Matrix4x4.CreateTranslation(0f, Math.Clamp(z * MathF.Sin(live.Dip), -0.045f, 0.045f), 0f);
+    }
+
+    /// <summary>What shines out of the brake lights at night. Belongs between <see cref="Renderer.BeginGlow"/> and EndGlow.</summary>
+    public void DrawBrakeGlow(Renderer r, Matrix4x4 transform)
+    {
+        foreach (Vector3 lamp in brakeGlow) r.Halo(Vector3.Transform(lamp, transform), brakeGlow.Length == 1 ? 0.6f : 0.95f, new(255, 60, 44, 255));
     }
 
     /// <summary>The windscreen. It is see-through, so it has to be drawn after the rider.</summary>

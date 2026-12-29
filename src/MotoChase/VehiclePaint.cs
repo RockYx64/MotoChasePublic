@@ -5,7 +5,8 @@ namespace MotoChase;
 /// <summary>Everything on a vehicle that can have its own colour. No vehicle has all of it. The names are also in the save file.</summary>
 enum PaintPart
 {
-    Primary, Secondary, Accent, Roof, Trim, Lettering, Rims, Frame, Fork, Engine, Seat, Seats, Wheels, Tracks, Daisies, Duck, Canopy, LeftCase, RightCase, Pillow,
+    Primary, Secondary, Accent, Roof, Trim, Lettering, Rims, Frame, Fork, Engine, Seat, Seats, Wheels, Tracks, Daisies, Duck, Canopy, LeftCase, RightCase, Pillow, Calipers,
+    Stitching,
 }
 
 /// <param name="Original">The colour it came with.</param>

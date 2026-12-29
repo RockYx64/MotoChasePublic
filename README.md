@@ -13,7 +13,9 @@ Before each ride you choose how, where and when:
 
 Bends have to be steered: if you only hold the gas, you run wide, first into the next lane and then into the guard rail. Tight bends also need the brakes. A sign on the screen warns you when you are too fast for the next one.
 
-The points you earn can be spent in the **garage**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), a sleepy fighter jet that flies above the road at up to Mach 2.7 and fires its suitcases at balloons, planes and the odd flying pig, and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Every vehicle you own can be painted for free, part by part, and under **Rider** you can change the build and the colours of your rider.
+Every vehicle has its own instruments, and everything on them is real: speed, revs, distance and, on most of them, the time of day, so you know how late it is.
+
+The points you earn can be spent in the **garage**: a 600 cc sports bike (300 km/h), a 1000 cc superbike (400 km/h), a very polite tank that blows up whoever is in the way (280 km/h), a sports coupe with a mouth full of teeth that loves bends (600 km/h), a red estate car that is the fastest thing on the road (800 km/h, if you are patient), a sleepy fighter jet that flies above the road at up to Mach 2.7 and fires its suitcases at balloons, planes and the odd flying pig, and racing suits and helmets in three price classes by makers that nobody has heard of, such as Bratwurst, Alpacastars and Anchovy. Every vehicle you own can be painted for free, part by part, and under **Rider** you can change the build and the colours of your rider.
 
 ## Download
 
@@ -53,7 +55,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), e
 
 The finished `MotoChase.exe` runs on its own, without .NET installed. High scores, settings, points and purchases (`garage.txt`) are stored in `%LOCALAPPDATA%\MotoChase`.
 
-Prices and performance of the bikes, the tank, the car and the jet are listed in [BikeType.cs](src/MotoChase/BikeType.cs), the prices of suits and helmets in [Clothes.cs](src/MotoChase/Clothes.cs).
+Prices and performance of the bikes, the tank, the cars and the jet are listed in [BikeType.cs](src/MotoChase/BikeType.cs), the prices of suits and helmets in [Clothes.cs](src/MotoChase/Clothes.cs).
 
 ## Publish a new version
 

@@ -27,7 +27,9 @@ static partial class VehicleModels
         ['0'] = ["111", "101", "101", "101", "111"], ['1'] = ["01", "11", "01", "01", "01"], ['2'] = ["111", "001", "111", "100", "111"],
         ['3'] = ["111", "001", "111", "001", "111"], ['4'] = ["101", "101", "111", "001", "001"], ['5'] = ["111", "100", "111", "001", "111"],
         ['6'] = ["111", "100", "111", "101", "111"], ['7'] = ["111", "001", "001", "001", "001"], ['8'] = ["111", "101", "111", "101", "111"],
-        ['9'] = ["111", "101", "111", "001", "111"],
+        ['9'] = ["111", "101", "111", "001", "111"], ['J'] = ["001", "001", "001", "101", "111"], ['Q'] = ["111", "101", "101", "111", "001"],
+        ['.'] = ["0", "0", "0", "0", "1"], [':'] = ["0", "1", "0", "1", "0"], ['-'] = ["000", "000", "111", "000", "000"], ['/'] = ["001", "001", "010", "100", "100"],
+        ['%'] = ["101", "001", "010", "100", "101"], ['+'] = ["000", "010", "111", "010", "000"],
     };
 
     public static int PixelWidth(string text) => text.Sum(c => Letters[c][0].Length + 1) - 1;
@@ -103,7 +105,7 @@ static partial class VehicleModels
 
     static Vector3 Bathtub(MeshBuilder b, float length, float width, Color paint)
     {
-        Wheels(b, width * 0.95f, 0.28f, -length * 0.3f, length * 0.3f);
+        Wheels(b, width * 0.95f, 0.28f, 4, -length * 0.3f, length * 0.3f);
         b.Box(new(0, 0.34f, 0), new(width * 0.5f, 0.12f, length * 0.8f), Palette.DarkMetal);
         b.Frustum(new(0, 0.38f, 0), new(width * 0.66f, length * 0.74f), new(width * 0.94f, length * 0.95f), 0.68f, paint);
         foreach (int side in Util.Sides)
@@ -185,7 +187,7 @@ static partial class VehicleModels
         Cow(b, new(-0.52f, 0.72f, rear - 1.05f), MathF.PI + 0.18f);
         Cow(b, new(0.52f, 0.72f, rear - 1.25f), MathF.PI - 0.12f);
         Cow(b, new(0.1f, 0.72f, rear - 3.4f), 0.2f);
-        Wheels(b, width + 0.1f, 0.36f, z + 0.1f, z + 1.0f);
+        Wheels(b, width + 0.1f, 0.36f, 0, z + 0.1f, z + 1.0f);
         Plate(b, rear + 0.03f, 0.52f);
         return Lights(b, length, width, 0.66f, 0.28f);
     }
@@ -225,7 +227,7 @@ static partial class VehicleModels
         b.Frustum(new(0, 0.48f, 0), new(width, length), new(width * 0.9f, length * 0.9f), 0.36f, paint);
         b.Ellipsoid(new(0, 0.74f, front + 0.62f), new(width * 0.43f, 0.24f, 0.6f), 6, 12, paint);
         b.Ellipsoid(new(0, 0.76f, rear - 0.45f), new(width * 0.43f, 0.22f, 0.42f), 6, 12, paint);
-        Wheels(b, width, 0.27f, front + 0.55f, rear - 0.55f);
+        Wheels(b, width, 0.27f, 6, front + 0.55f, rear - 0.55f);
         b.Box(new(0, 0.34f, rear), new(width * 0.92f, 0.12f, 0.12f), Palette.Metal);
 
         // Face: furious eyebrows, round headlights and bared teeth.

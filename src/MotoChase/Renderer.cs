@@ -14,6 +14,7 @@ sealed unsafe class Renderer
         #version 330
         in vec3 vertexPosition;
         in vec2 vertexTexCoord;
+        in vec2 vertexTexCoord2;
         in vec3 vertexNormal;
         in vec4 vertexColor;
         uniform mat4 matModel;
@@ -23,14 +24,28 @@ sealed unsafe class Renderer
         uniform vec4 roadGrid;
         uniform vec3 roadUp;
         uniform float rigid;
+        uniform vec2 wheels;
         out vec3 worldPos;
         out vec3 normal;
         out vec4 color;
         out vec2 flags;
         void main()
         {
-            vec4 world = matModel * vec4(vertexPosition, 1.0);
-            normal = mat3(matModel) * vertexNormal;
+            vec3 position = vertexPosition, facing = vertexNormal;
+            color = vertexColor;
+            // See MeshBuilder.Axle.
+            float radius = abs(vertexTexCoord2.x);
+            if (radius > 0.0)
+            {
+                float turned = wheels.x / radius;
+                mat2 turn = mat2(cos(turned), -sin(turned), sin(turned), cos(turned));
+                vec2 axle = vec2(radius, vertexTexCoord2.y);
+                position.yz = axle + turn * (position.yz - axle);
+                facing.yz = turn * facing.yz;
+                if (vertexTexCoord2.x < 0.0) color.rgb = mix(color.rgb, vec3(0.44, 0.45, 0.48), wheels.y);
+            }
+            vec4 world = matModel * vec4(position, 1.0);
+            normal = mat3(matModel) * facing;
             // The sky does not follow the road, and rigid things are already where they belong.
             if (vertexTexCoord.y < 0.5 && rigid < 0.5)
             {
@@ -48,7 +63,6 @@ sealed unsafe class Renderer
                 normal = right * normal.x + up * normal.y - forward * normal.z;
             }
             worldPos = world.xyz;
-            color = vertexColor;
             flags = vertexTexCoord;
             gl_Position = matProjection * matView * world;
         }
@@ -127,7 +141,7 @@ sealed unsafe class Renderer
     public Renderer()
     {
         shader = Raylib.LoadShaderFromMemory(VertexShader, FragmentShader);
-        foreach (string name in (string[])["road", "roadGrid", "roadUp", "rigid", "cameraPos", "fogColor", "ambientLow", "ambientHigh", "sunColor", "sunDirection",
+        foreach (string name in (string[])["road", "roadGrid", "roadUp", "rigid", "wheels", "cameraPos", "fogColor", "ambientLow", "ambientHigh", "sunColor", "sunDirection",
             "softGlow", "sight", "lampColor", "lampPos", "lampForward", "lampRight"])
             uniforms[name] = Raylib.GetShaderLocation(shader, name);
         material = Raylib.LoadMaterialDefault();
@@ -264,6 +278,11 @@ sealed unsafe class Renderer
     public void BeginRigid(Matrix4x4 stand) => this.stand = stand;
 
     public void EndRigid() => stand = null;
+
+    /// <summary>Turns the wheels of what is drawn next, if they are made like those of the traffic, see <see cref="MeshBuilder.Axle"/>.</summary>
+    /// <param name="rolled">How many metres they have rolled forward.</param>
+    /// <param name="blur">How much of their spokes cannot be seen any more, from 0 to 1.</param>
+    public void Wheels(float rolled, float blur) => Raylib.SetShaderValue(shader, uniforms["wheels"], new Vector2(rolled, blur), ShaderUniformDataType.Vec2);
 
     /// <summary>False if the camera cannot see anything of a ball.</summary>
     /// <param name="middle">Its real place.</param>

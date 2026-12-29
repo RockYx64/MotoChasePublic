@@ -56,6 +56,7 @@ sealed partial class Game
     readonly Tailgater tailgater;
     readonly Cannon cannon;
     readonly RideView ride = new();
+    readonly RideDetails details = new();
     readonly ChaseCamera chase;
     readonly RenderTexture2D rearView;
     /// <summary>One for every kind of bike.</summary>
@@ -250,6 +251,7 @@ sealed partial class Game
         else traffic.Reset(Track, new Obstacle(bike), Density);
         tailgater.Reset();
         ride.Reset();
+        details.Reset(bike);
         chase.Reset(bike, traffic);
         lightOn = settings.Night;
         audio?.Start();
@@ -357,11 +359,14 @@ sealed partial class Game
             HandleContacts(step);
         }
         ride.Update(bike, Track, dt);
+        details.Update(bike, score, dt);
+        details.Watch(bike, traffic);
         if (Outside) chase.Update(bike, traffic, mouse, dt);
         // The camera hangs over her roof when she tailgates, so without a mirror nobody would see her coming.
         bool chased = Outside && tailgater.Car is Vehicle granny && granny.Chase != ChaseState.Leave && granny.S < bike.S;
         mirrorShown = Math.Clamp(mirrorShown + (chased ? dt : -dt) * 4f, 0f, 1f);
         cannon.Update(dt);
+        (details.Loaded, details.Hits) = (cannon.Loaded, score.Hits);
         if (Mode == Mode.Riding) HandleOvertakes();
         if (bike.Manual && bike.Gear != gear) audio?.Shift(bike.Gear > gear);
         if (Dirt > 0f && bike.Speed > 6f && rng.NextSingle() < dt * 45f)
@@ -581,6 +586,7 @@ sealed partial class Game
         if (crash.WreckSliding && rng.NextSingle() < 0.6f)
             particles.Sparks(bike.S - crash.WreckPosition.Z, crash.WreckPosition.X, 0.15f, 6f, 2);
         cannon.Update(slow);
+        details.RunOut(slow);
         particles.Update(slow);
         world.Update(Track, crash.RiderS, (float)(crash.RiderS - before), slow);
         if (controls.Start && modeTime > 0.4f) StartRun();
@@ -671,6 +677,7 @@ sealed partial class Game
         if (lightOn && (Mode != Mode.Riding || Outside) && glare > 0f)
             foreach (int side in bike.Type.Lamp.X == 0f ? (int[])[1] : Util.Sides)
                 renderer.Halo(Vector3.Transform(MeshBuilder.Mirror(bike.Type.Lamp, side), bikePlace), 1.1f * glare, new(255, 240, 200, 255));
+        if (Mode == Mode.Riding && Outside && settings.Night && bike.Brake > 0.05f) BikeModel.DrawBrakeGlow(renderer, bikePlace);
         if (Flying) DrawFlightLights(origin);
         renderer.EndGlow();
         renderer.End();
@@ -762,7 +769,7 @@ sealed partial class Game
         {
             Matrix4x4 shift = Matrix4x4.CreateTranslation(0, 0, crash!.OffsetTo(origin));
             renderer.BeginRigid(renderer.Path.Stand(WreckTransform(origin).Translation));
-            BikeModel.Draw(renderer, WreckTransform(origin), new BikeState(0.3f, 0f, 0f, 0, lightOn, Flying: Flying));
+            BikeModel.Draw(renderer, WreckTransform(origin), new BikeState(0.3f, 0f, 0f, 0, lightOn, Flying: Flying, Rolled: details.Rolled, Live: details));
             renderer.EndRigid();
             for (int i = 0; i < joints.Length; i++) joints[i] = Vector3.Transform(crash.Joints[i], shift);
             riderModel.Draw(renderer, joints, Outfit);
@@ -777,7 +784,7 @@ sealed partial class Game
         Matrix4x4 transform = BikeTransform();
         var state = new BikeState(bike.Bars, bike.Speed, bike.Rpm, bike.Gear, lightOn, cannon.Recoil, Flying,
             Flying ? MathF.Max(0f, bike.Throttle * (0.75f + 0.25f * bike.Speed / bike.Type.TopSpeed) * (1f + 0.07f * MathF.Sin(time * 71f)) - 0.02f) : 0f, bike.Lean,
-            Flying ? Luggage.Rack(-1) : 1f, Flying ? Luggage.Rack(1) : 1f);
+            Flying ? Luggage.Rack(-1) : 1f, Flying ? Luggage.Rack(1) : 1f, details.Rolled, bike.Brake, bike.Throttle, details);
         // Seen from above, a bike on its rear wheel is shorter.
         Matrix4x4 shorter = Matrix4x4.CreateScale(1f, 1f, MathF.Cos(bike.LiftAngle), bike.Type.RearAxle with { Y = 0f });
         renderer.Draw(shadows[(int)bike.Type.Kind], shorter * Matrix4x4.CreateRotationY(-bike.Nose) * Matrix4x4.CreateTranslation(bike.X, 0, 0));

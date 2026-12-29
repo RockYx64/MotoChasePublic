@@ -42,6 +42,8 @@ static partial class VehicleModels
         [new(238, 120, 48, 255), new(70, 172, 176, 255), new(208, 66, 90, 255), new(84, 116, 206, 255)];
 
     static readonly Color TailLamp = new(150, 28, 30, 255);
+    /// <summary>What is dark between the spokes.</summary>
+    static readonly Color Rim = new(62, 64, 74, 255);
     static readonly Color HeadLamp = new(255, 246, 210, 255);
 
     public static VehicleType[] BuildAll() =>
@@ -99,15 +101,51 @@ static partial class VehicleModels
         };
     }
 
-    static void Wheels(MeshBuilder b, float width, float radius, params float[] zs)
+    /// <summary>Wheels that turn, see <see cref="MeshBuilder.Axle"/>.</summary>
+    /// <param name="spokes">Heavy vehicles have none, but a ring of holes and bolts.</param>
+    static void Wheels(MeshBuilder b, float width, float radius, int spokes, params ReadOnlySpan<float> zs)
     {
         const float w = 0.26f;
+        Matrix4x4 before = b.Transform;
         foreach (float z in zs)
             foreach (int side in Util.Sides)
             {
-                float x = side * (width / 2 - w / 2 + 0.03f);
-                b.Cylinder(new(x - w / 2, radius, z), new(x + w / 2, radius, z), radius, radius, 12, Palette.Tyre);
-                b.Cylinder(new(x - w / 2 - 0.015f, radius, z), new(x + w / 2 + 0.015f, radius, z), radius * 0.5f, radius * 0.5f, 8, Palette.Metal);
+                float x = side * (width / 2 - w / 2 + 0.03f), outside = x + side * w / 2;
+                Vector3 way = Vector3.UnitX * side;
+                Vector2 axle = new(radius, Vector3.Transform(new(0, radius, z), before).Z);
+                b.Axle = axle;
+                b.Cylinder(new(x - w / 2, radius, z), new(x + w / 2, radius, z), radius, radius, 14, Palette.Tyre);
+                b.Ring(At(0.004f), way, 0f, radius * 0.66f, 14, spokes > 0 ? Rim : Palette.Metal);
+                b.Axle = axle with { X = -radius };
+                // Light spokes on a dark rim, or dark holes in a steel one.
+                int count = spokes > 0 ? spokes : 8;
+                for (int i = 0; i < count; i++)
+                {
+                    b.Transform = Matrix4x4.CreateRotationX(MathF.Tau * i / count) * Matrix4x4.CreateTranslation(At(0f)) * before;
+                    if (spokes > 0) Flat(0.012f, 0.1f, 0.62f, 0.075f, 0.055f, Palette.Metal);
+                    else Flat(0.008f, 0.36f, 0.52f, 0.06f, 0.07f, Rim);
+                }
+                b.Axle = axle;
+                b.Transform = before;
+                b.Ring(At(0.02f), way, 0f, radius * (spokes > 0 ? 0.17f : 0.24f), 10, spokes > 0 ? Palette.Metal : Palette.DarkMetal);
+                if (spokes == 0)
+                    for (int i = 0; i < 6; i++)
+                    {
+                        b.Transform = Matrix4x4.CreateRotationX(MathF.Tau * i / 6) * Matrix4x4.CreateTranslation(At(0f)) * before;
+                        Flat(0.03f, 0.13f, 0.2f, 0.04f, 0.04f, Palette.White);
+                    }
+                b.Transform = before;
+                b.Axle = null;
+
+                Vector3 At(float sticksOut) => new(outside + side * sticksOut, radius, z);
+
+                // From one radius to another, flat on the wheel. Widths are shares of the radius as well.
+                void Flat(float sticksOut, float from, float to, float half, float halfEnd, Color color)
+                {
+                    float sx = side * sticksOut;
+                    b.QuadOut(new(sx, from * radius, -half * radius), new(sx, from * radius, half * radius), new(sx, to * radius, halfEnd * radius), new(sx, to * radius, -halfEnd * radius),
+                        new(-side, 0, 0), color);
+                }
             }
     }
 
@@ -139,7 +177,7 @@ static partial class VehicleModels
         b.Frustum(new(0, 0.52f, 0), new(width, length), new(width * 0.92f, length * 0.94f), 0.34f, paint);
         b.Box(new(0, 0.36f, length / 2 - 0.02f), new(width * 0.96f, 0.17f, 0.16f), Palette.DarkMetal);
         b.Box(new(0, 0.36f, -length / 2 + 0.02f), new(width * 0.96f, 0.17f, 0.16f), Palette.DarkMetal);
-        Wheels(b, width, 0.33f, -length * 0.31f, length * 0.31f);
+        Wheels(b, width, 0.33f, 5, -length * 0.31f, length * 0.31f);
         Plate(b, length / 2 + 0.05f, 0.54f);
     }
 
@@ -237,7 +275,7 @@ static partial class VehicleModels
             float t = i / 5f;
             b.Box(new(t * 0.62f, 1.82f + 0.32f * t * t, rear), new(0.17f, 0.13f, 0.08f), Palette.Black);
         }
-        Wheels(b, width, 0.46f, -rear + 1.1f, rear - 1.6f);
+        Wheels(b, width, 0.46f, 0, -rear + 1.1f, rear - 1.6f);
         UnderrunBar(b, rear, width);
         return Lights(b, length, width, 0.98f, 0.32f);
     }
@@ -259,7 +297,7 @@ static partial class VehicleModels
             b.Box(new(side * 0.42f, 2.2f, rear + 0.06f), new(0.3f, 0.06f, 0.06f), Palette.Metal);
             b.Cylinder(new(side * width * 0.42f, 1.2f, -rear + 2.3f), new(side * width * 0.42f, 3.7f, -rear + 2.3f), 0.08f, 0.08f, 8, Palette.Metal);
         }
-        Wheels(b, width, 0.5f, -rear + 1.0f, -rear + 3.3f, rear - 3.6f, rear - 2.4f, rear - 1.2f);
+        Wheels(b, width, 0.5f, 0, -rear + 1.0f, -rear + 3.3f, rear - 3.6f, rear - 2.4f, rear - 1.2f);
         UnderrunBar(b, rear, width);
         return Lights(b, length, width, 1.0f, 0.34f);
     }
@@ -273,7 +311,7 @@ static partial class VehicleModels
         b.Box(new(0, 2.4f, 0.1f), new(width * 0.82f, 0.8f, length * 0.985f), Palette.Glass);
         b.Box(new(0, 1.65f, 0), new(width + 0.02f, 0.12f, length * 0.99f), Palette.Yellow);
         for (int i = 0; i < 4; i++) b.Box(new(0, 0.95f + i * 0.13f, rear), new(1.0f, 0.05f, 0.05f), Palette.DarkMetal);
-        Wheels(b, width, 0.48f, -rear + 2.3f, rear - 2.9f);
+        Wheels(b, width, 0.48f, 0, -rear + 2.3f, rear - 2.9f);
         Plate(b, rear + 0.03f, 0.68f);
         return Lights(b, length, width, 1.15f, 0.32f);
     }

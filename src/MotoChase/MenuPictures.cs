@@ -68,6 +68,26 @@ static class MenuPictures
             }
             return;
         }
+        if (kind == BikeKind.Emma)
+        {
+            // Long in front and short behind, with a lip on the boot, a fin on the roof and a grin.
+            Fill(ink, (-0.48f, 0.07f), (0.49f, 0.055f), (0.49f, 0.14f), (0.46f, 0.165f), (0.2f, 0.215f), (-0.47f, 0.225f));
+            Fill(ink, (-0.34f, 0.22f), (0.21f, 0.205f), (0.05f, 0.298f), (-0.06f, 0.31f), (-0.17f, 0.295f));
+            Fill(ink, (-0.35f, 0.215f), (-0.47f, 0.215f), (-0.5f, 0.25f), (-0.485f, 0.255f));
+            Fill(ink, (-0.13f, 0.295f), (-0.2f, 0.28f), (-0.19f, 0.335f));
+            Fill(paper, (0.15f, 0.225f), (-0.05f, 0.23f), (-0.05f, 0.29f), (0.04f, 0.28f));
+            Fill(paper, (-0.07f, 0.23f), (-0.2f, 0.232f), (-0.235f, 0.26f), (-0.16f, 0.282f), (-0.07f, 0.29f));
+            Fill(paper, (0.46f, 0.148f), (0.39f, 0.165f), (0.395f, 0.15f));
+            Fill(paper, (0.49f, 0.085f), (0.42f, 0.118f), (0.49f, 0.112f));
+            foreach (float wheel in (float[])[-0.29f, 0.3f])
+            {
+                ui.Disc(x + wheel * w, ground - 0.078f * w, 0.105f * w, paper);
+                ui.Disc(x + wheel * w, ground - 0.078f * w, 0.084f * w, ink);
+                ui.Disc(x + wheel * w, ground - 0.078f * w, 0.052f * w, paper);
+                ui.Disc(x + wheel * w, ground - 0.078f * w, 0.02f * w, ink);
+            }
+            return;
+        }
         if (kind == BikeKind.Nussat)
         {
             Fill(ink, (-0.49f, 0.08f), (0.47f, 0.08f), (0.49f, 0.16f), (0.44f, 0.19f), (0.2f, 0.235f), (-0.48f, 0.235f));

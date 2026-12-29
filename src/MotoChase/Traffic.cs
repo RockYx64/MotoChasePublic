@@ -13,6 +13,8 @@ class Vehicle
     public float X, Speed, DesiredSpeed;
     /// <summary>Height of the wheels, or of the middle of whatever flies.</summary>
     public float Y;
+    /// <summary>How many metres the wheels have rolled, as far as the eye can follow. See <see cref="RideDetails.Seen"/>.</summary>
+    public float Rolled;
     /// <summary>+1 drives the player's way, -1 comes towards the player.</summary>
     public int Direction = 1;
     public int Lane, TargetLane;
@@ -241,6 +243,7 @@ sealed class Traffic
         {
             v.AngryTime = MathF.Max(0f, v.AngryTime - dt);
             v.FlashTime = MathF.Max(0f, v.FlashTime - dt);
+            v.Rolled += RideDetails.Seen(MathF.Abs(v.Speed)) * dt;
             if (v.Chase != ChaseState.None) continue;
             Drive(v, player, dt);
             if (v.Wrecked) continue;
@@ -611,6 +614,7 @@ sealed class Traffic
             Matrix4x4 m = Place(v, origin), stand = Stand(r, v, m);
             if (!r.Sees(Vector3.Transform(m.Translation, stand), v.Type.Length)) continue;
             r.BeginRigid(stand);
+            r.Wheels(v.Rolled, 0.85f * RideDetails.Blur(MathF.Abs(v.Speed)));
             r.Draw(v.Type.Paints[v.Paint], m);
 
             if (v.AngryTime > 0f)

@@ -21,6 +21,14 @@ You weave a motorcycle, and later also a tank, a car or a fighter jet, through e
 - The keyboard controls steering, throttle and brake. The mouse looks around.
 - Volume, mouse sensitivity and all keys except Esc can be changed in the settings.
 
+### Instruments and details
+
+- Every vehicle has instruments that suit it: a round speedometer on the 200 cc, a big rev counter on the 600 cc, a colour screen on the 1000 cc, chunky round gauges in the tank, two classic dials in the estate car, one wide screen in the sports coupe and three screens with a radar in the jet.
+- Whatever they show is real: speed, revs, gear, distance, average speed, on most of them the time of day outside of the game, how far the cannon is loaded and which aircraft are ahead. Only the fuel never runs out.
+- Wheels roll and steer, also those of the traffic, and the tracks of the tank run. Very fast wheels turn a little slower than in reality and get blurred, because they would seem to stand still or run backwards otherwise.
+- Brake lights, indicators, glowing brake discs, flames from the exhaust, dice on the mirror and a dog that nods are only there to be looked at. They change nothing about the ride.
+- A small orange lamp at the mirror shows that somebody is right next to you, where the mirror does not reach.
+
 ### Modes
 
 Before each ride the player chooses everything on one page: mode, road, time of day, vehicle and, in free roam, the traffic. The last choice is preselected.
@@ -39,10 +47,11 @@ Before each ride the player chooses everything on one page: mode, road, time of 
 - The gearbox is automatic unless the player chooses manual in the settings. Then every gear has a limit, a gear that is too high pulls weakly, and good shifting is about as fast as the automatic.
 - Holding Left Ctrl pulls a wheelie above 50 km/h. Everything earned on the rear wheel counts double, but the bike steers more slowly, and braking or scraping ends it. Nobody can fall over backwards.
 
-### Car and tank
+### Cars and tank
 
-- Both are steered instead of leaned, cannot do wheelies and fill a lane: nobody squeezes between two cars with them. That is why the gaps in the traffic get longer the faster they are, new vehicles do not appear where they would block all lanes at once, and nobody pulls out right in front of them. For the bikes the traffic stays as it is.
-- The car is quick up to 500 km/h. The rest up to 800 km/h takes about a minute and a half of full throttle, so every time the player has to brake hurts. All six gears are needed. At that speed, vehicles are already visible from further away. The hard shoulder of the highway is dirty and slows the car down, so it is no way around the traffic.
+- They are steered instead of leaned, cannot do wheelies and fill a lane: nobody squeezes between two cars with them. That is why the gaps in the traffic get longer the faster they are, new vehicles do not appear where they would block all lanes at once, and nobody pulls out right in front of them. For the bikes the traffic stays as it is.
+- The sports coupe is the quicker one up to 300 km/h and better in every bend, with eight gears and 600 km/h. On a long straight the estate car comes past.
+- The estate car is quick up to 500 km/h. The rest up to 800 km/h takes about a minute and a half of full throttle, so every time the player has to brake hurts. All six gears are needed. At that speed, vehicles are already visible from further away. The hard shoulder of the highway is dirty and slows both cars down, so it is no way around the traffic.
 - The tank is slow and heavy, and its tracks do not mind gravel.
 - The tank fires with the key for the wheelie, or with the left mouse button. A shell flies straight ahead and blows up whatever it hits: cars, trucks, oncoming traffic, silly vehicles and the granny. The drivers are fine and come down on a parachute. Loading the next shell takes 1.6 seconds, which the screen shows next to the speed.
 
@@ -114,6 +123,7 @@ The garage is a tab in the main menu, with vehicles, suits and helmets. Whatever
 | 600 cc | 10,000 | A sports bike without a real model, 300 km/h |
 | 1000 cc | 100,000 | A superbike without a real model, 400 km/h |
 | TANK YOU | 250,000 | A polite tank with a cannon, without a real model, 280 km/h |
+| EMMA FOUR | 500,000 | "The Incompetition": a wide sports coupe without a real model, with a grin instead of a grille, a carbon roof and bucket seats, 600 km/h. Loves bends |
 | NUSSAT | 750,000 | An estate car without a real model, red unless it is painted, "FAST" on both sides, 800 km/h. The fastest vehicle on the road |
 | JET LAG | 2,000,000 | A sleepy purple fighter jet without a real model, Mach 2.7. The fastest vehicle and the most expensive item |
 | Bratwurst Tractor Evo 4 | 15,000 | Cheap suit in black and neon green |
@@ -146,7 +156,7 @@ A separate tab, free of charge: build and the colours of helmet, crest, visor, j
 | 1 | Core loop | One biome, one-way traffic, leaning, mouse look, near-miss combo, crash with outside camera, restart, high score |
 | 2 | Character | Tailgaters, working mirrors, reacting drivers, first absurd vehicles |
 | 3 | Variety | Choice between highway, country road with oncoming traffic and mountain pass, bends that have to be steered, day and night, headlight |
-| 4 | Motivation | Garage with two faster bikes, a tank, a car, a jet, suits and helmets, free customisation of the rider |
+| 4 | Motivation | Garage with two faster bikes, a tank, two cars, a jet, suits and helmets, free customisation of the rider |
 
 After step 1, we test whether riding is fun before adding more. Riding slowly earns almost nothing, and since step 2 it also attracts the furious granny.
 

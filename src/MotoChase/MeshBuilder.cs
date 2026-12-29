@@ -10,6 +10,8 @@ sealed class MeshBuilder
     readonly List<Vector3> normals = [];
     readonly List<Color> colors = [];
     readonly List<Vector2> flags = [];
+    /// <summary>Only filled once there is a wheel, see <see cref="Axle"/>.</summary>
+    readonly List<Vector2> axles = [];
 
     /// <summary>Applied to every shape that is added while it is set.</summary>
     public Matrix4x4 Transform = Matrix4x4.Identity;
@@ -22,6 +24,13 @@ sealed class MeshBuilder
 
     /// <summary>Sky surfaces ignore fog and the bending of the road.</summary>
     public bool Sky;
+
+    /// <summary>
+    /// Everything that is added while it is set belongs to a wheel of the traffic, which the shader turns, see <see cref="Renderer.Wheels"/>.
+    /// Its height, which is also its radius, and its place lengthwise, both without <see cref="Transform"/>. A negative height is
+    /// for spokes, which get blurred at speed.
+    /// </summary>
+    public Vector2? Axle;
 
     public bool IsEmpty => positions.Count == 0;
 
@@ -83,6 +92,9 @@ sealed class MeshBuilder
         normals.Add(n);
         colors.Add(c);
         flags.Add(new Vector2(Glow ? 1 : SoftGlow, Sky ? 1 : 0));
+        if (Axle is not Vector2 axle) return;
+        while (axles.Count < positions.Count - 1) axles.Add(Vector2.Zero);
+        axles.Add(axle);
     }
 
     /// <summary>A quad whose visible side faces away from <paramref name="inside"/>, whichever way the corners run.</summary>
@@ -208,14 +220,35 @@ sealed class MeshBuilder
             Vector3 d0 = Direction(i), d1 = Direction(i + 1);
             Quad(a + d0 * radiusA, a + d1 * radiusA, b + d1 * radiusB, b + d0 * radiusB, color);
             if (!caps) continue;
-            Quad(b, b + d0 * radiusB, b + d1 * radiusB, b, color);
-            Quad(a, a + d1 * radiusA, a + d0 * radiusA, a, color);
+            // A cone has nothing to close at its tip.
+            if (radiusB > 0f) Triangle(b, b + d0 * radiusB, b + d1 * radiusB, color);
+            if (radiusA > 0f) Triangle(a, a + d1 * radiusA, a + d0 * radiusA, color);
         }
 
         Vector3 Direction(int i)
         {
             float angle = MathF.Tau * i / segments;
             return u * MathF.Cos(angle) + v * MathF.Sin(angle);
+        }
+    }
+
+    /// <summary>A flat ring, visible from the side its axis points to. With an inner radius of zero it is a disc.</summary>
+    /// <param name="from">Where it starts and ends, in radians.</param>
+    /// <param name="shade">Only for rings with a hole: the colour at an angle, if that is not always the same.</param>
+    public void Ring(Vector3 center, Vector3 axis, float inner, float outer, int segments, Color color, float from = 0f, float to = MathF.Tau, Func<float, Color>? shade = null)
+    {
+        Vector3 u = Vector3.Normalize(Vector3.Cross(MathF.Abs(axis.Y) < 0.9f ? Vector3.UnitY : Vector3.UnitX, axis)), v = Vector3.Cross(axis, u);
+        for (int i = 0; i < segments; i++)
+        {
+            float a0 = Util.Lerp(from, to, (float)i / segments), a1 = Util.Lerp(from, to, (i + 1f) / segments);
+            Vector3 d0 = u * MathF.Cos(a0) + v * MathF.Sin(a0), d1 = u * MathF.Cos(a1) + v * MathF.Sin(a1);
+            if (inner <= 0f)
+            {
+                Triangle(center, center + d0 * outer, center + d1 * outer, color);
+                continue;
+            }
+            Color c0 = shade?.Invoke(a0) ?? color, c1 = shade?.Invoke(a1) ?? color;
+            Quad(center + d0 * inner, center + d0 * outer, center + d1 * outer, center + d1 * inner, c0, c0, c1, c1);
         }
     }
 
@@ -244,6 +277,12 @@ sealed class MeshBuilder
         normals.CopyTo(mesh.NormalsAs<Vector3>());
         colors.CopyTo(mesh.ColorsAs<Color>());
         flags.CopyTo(mesh.TexCoordsAs<Vector2>());
+        if (axles.Count > 0)
+        {
+            while (axles.Count < positions.Count) axles.Add(Vector2.Zero);
+            mesh.AllocTexCoords2();
+            axles.CopyTo(mesh.TexCoords2As<Vector2>());
+        }
         Raylib.UploadMesh(ref mesh, false);
         return mesh;
     }

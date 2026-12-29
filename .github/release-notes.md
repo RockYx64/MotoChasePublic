@@ -1,12 +1,13 @@
-Paint your vehicles, fire suitcases from the jet, and get around the hairpins without the guard rail.
+A new sports car, wheels that really turn, and a proper cockpit for every vehicle.
 
 ## What's new
 
-- **Paint:** every vehicle you own can have its own colours, part by part and for free. Open the garage, choose your vehicle and click the **PAINT** button at the bottom right.
-- **The jet can shoot:** keep an aircraft in the circle for about a second until it says LOCKED, then press Left Ctrl or the left mouse button. A suitcase with a rocket does the rest. Everybody comes down safely.
-- **Mountain pass:** the hairpins are much more forgiving, with every vehicle. The tyres hold better, and if you steer a little late or come in too fast, you lose speed instead of sliding into the guard rail. You still have to steer. The highway and the country road ride exactly as before.
+- **EMMA FOUR:** a sports coupe with a mouth full of teeth, for 500,000 points. It has eight gears, does 600 km/h and loves bends. Inside there are a carbon steering wheel, red shift paddles, a wide screen and bucket seats.
+- **Wheels turn:** on all your vehicles and in the whole traffic. The front wheels steer, and the tracks of the tank run.
+- **Own instruments for every vehicle:** from the round speedometer of the 200 CC to the radar of the jet. Everything they show is real, on most of them even the time of day.
+- **Much more to see:** richer interiors, brake lights, glowing brake discs, flames from the exhaust, dice on the mirror and a dog that nods. A small orange lamp at the mirror warns you when somebody is right next to you.
 
-Your points, purchases, high scores and settings are kept.
+All other vehicles ride exactly as before. Your points, purchases, high scores and settings are kept.
 
 ## Download
 
